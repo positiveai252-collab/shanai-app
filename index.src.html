@@ -125,6 +125,8 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
 .dlg .btns{display:flex;gap:8px;margin-top:12px}
 .dlg .btns button{flex:1;height:44px;border-radius:22px;border:none;background:#D1D1D3;font-size:14px;font-weight:600;color:#000}
 .dlg .btns button.danger{color:var(--red)}
+.dlg .btns.col{flex-direction:column}.dlg .btns.col button{flex:none;width:100%}
+.ev[data-eid]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:pointer}.ev[data-eid]:active{opacity:.6}
 .player{position:fixed;inset:0;background:var(--bg);z-index:15;display:none;flex-direction:column}
 .player.on{display:flex}
 .player .top{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
@@ -202,6 +204,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
     <h2 id="cal-sel-title"></h2>
     <div class="list" id="cal-events"></div>
   </div>
+  <p class="note"><span class="ic">!</span><span>予定を長押しすると編集・削除できます。</span></p>
 </section>
 
 <!-- お知らせ -->
@@ -209,7 +212,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <img class="logo-s" src="__LOGO__" alt="positive stretch">
   <div class="titlerow"><h1>お知らせ</h1><button class="plus" data-add="news" aria-label="お知らせを追加"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>追加</button></div>
   <div class="sec" id="news-list" style="gap:10px"></div>
-  <p class="note"><span class="ic">!</span><span>お知らせを長押しすると編集できます。</span></p>
+  <p class="note"><span class="ic">!</span><span>お知らせを長押しすると編集・削除できます。</span></p>
 </section>
 
 <!-- 追加と削除 -->
@@ -238,6 +241,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <div class="info"><p class="muted" id="pl-meta"></p><h2 id="pl-title"></h2><p class="nbody" id="pl-desc"></p><a class="link" id="pl-open" target="_blank" rel="noopener">別の画面で開く</a></div>
 </div>
 
+<div class="ov" id="sheet"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="sheet-t"><h3 id="sheet-t"></h3><p id="sheet-p">どうしますか？</p><div class="btns col"><button id="sheet-edit">編集する</button><button id="sheet-del" class="danger">削除する</button><button id="sheet-no">やめる</button></div></div></div>
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h3 id="dlg-t"></h3><p id="dlg-p"></p><div class="btns"><button id="dlg-no">やめる</button><button id="dlg-yes" class="danger">削除する</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 </div>
@@ -307,7 +311,7 @@ function newsCard(n,big){
 }
 function evRows(list){
   if(!list.length)return'<p class="empty">予定はありません</p>';
-  return list.map(function(e){return '<div class="ev"><span class="t">'+esc(e['時間']||'終日')+'</span><div class="b"><span>'+esc(e['タイトル'])+'</span><span class="muted">'+esc([e['対象'],(e['担当']||e['作成者'])?'担当 '+(e['担当']||e['作成者']):''].filter(Boolean).join('・'))+'</span></div></div>'}).join('');
+  return list.map(function(e){return '<div class="ev" data-eid="'+esc(e.id)+'"><span class="t">'+esc(e['時間']||'終日')+'</span><div class="b"><span>'+esc(e['タイトル'])+'</span><span class="muted">'+esc([e['対象'],(e['担当']||e['作成者'])?'担当 '+(e['担当']||e['作成者']):''].filter(Boolean).join('・'))+'</span></div></div>'}).join('');
 }
 function eventsOn(day){return DATA.events.filter(function(e){return e['日付']===day}).sort(function(a,b){return (a['時間']||'00').localeCompare(b['時間']||'00')})}
 function newsSorted(){return DATA.news.slice().reverse()} // 投稿順（新しい投稿が一番上）
@@ -397,9 +401,9 @@ function saveAdd(){
 }
 
 /* 削除の確認 */
-var pendingDel=null;
+var pendingDel=null, DEL_KIND=null;
 function askDelete(id,title){pendingDel=id;$('dlg-t').textContent='削除しますか？';$('dlg-p').textContent='「'+title+'」を削除します。全員の画面から消え、元に戻せません。';$('ov').classList.add('on');$('dlg-no').focus()}
-function closeDlg(){$('ov').classList.remove('on');pendingDel=null}
+function closeDlg(){$('ov').classList.remove('on');pendingDel=null;DEL_KIND=null}
 
 /* 研修を開く */
 function openTraining(id){
@@ -437,22 +441,31 @@ $('viewer').addEventListener('click',function(){$('viewer').classList.remove('on
 
 /* お知らせの長押しで編集 */
 var EDIT_ID=null, EDIT_BACK='news', LP_DONE=false, LP_T=null, LP_X=0, LP_Y=0;
-function editNews(id){
-  var n=DATA.news.filter(function(x){return x.id===id})[0];if(!n)return;
-  EDIT_BACK=CUR==='home'?'home':'news';EDIT_ID=id;ADDK='news';
+var SHEET=null; // {kind,id}
+function findItem(kind,id){return DATA[kind].filter(function(x){return x.id===id})[0]}
+function openSheet(kind,id){var it=findItem(kind,id);if(!it)return;SHEET={kind:kind,id:id};$('sheet-t').textContent=it['タイトル']||'';$('sheet').classList.add('on');if(navigator.vibrate)navigator.vibrate(15)}
+function closeSheet(){$('sheet').classList.remove('on');SHEET=null}
+$('sheet-no').onclick=closeSheet;
+$('sheet').addEventListener('click',function(e){if(e.target===$('sheet'))closeSheet()});
+$('sheet-edit').onclick=function(){var k=SHEET&&SHEET.kind,i=SHEET&&SHEET.id;closeSheet();if(k)editItem(k,i)};
+$('sheet-del').onclick=function(){var k=SHEET&&SHEET.kind,i=SHEET&&SHEET.id;closeSheet();var it=k&&findItem(k,i);if(it){DEL_KIND=k;askDelete(i,it['タイトル'])}};
+function editNews(id){editItem('news',id)}
+function editItem(kind,id){
+  var n=findItem(kind,id);if(!n)return;
+  EDIT_BACK=CUR==='add'?'home':CUR;EDIT_ID=id;ADDK=kind;
   $('add-form').removeAttribute('data-k');renderAdd();
-  ['タイトル','日付','担当','内容'].forEach(function(k){var el=$('f-'+k);if(el)el.value=n[k]||''});
-  $('add-imp').checked=n['重要']==='1';$('add-share').checked=n['共有']==='1';
-  PHOTOS=photoIds(n).map(function(id){return {id:id}});renderPhotos();
+  FORMS[kind].forEach(function(f){var el=$('f-'+f[0]);if(el)el.value=n[f[0]]||''});
+  if(kind==='news'){$('add-imp').checked=n['重要']==='1';$('add-share').checked=n['共有']==='1';
+  PHOTOS=photoIds(n).map(function(id){return {id:id}});renderPhotos()}
   $('add-h1').textContent='編集する';$('add-seg').hidden=true;$('add-list').parentNode.hidden=true;
-  show('add');if(navigator.vibrate)navigator.vibrate(15);
+  show('add');
 }
 function endEdit(){EDIT_ID=null;PHOTOS=[];renderPhotos();$('add-h1').textContent='追加する';$('add-seg').hidden=false;$('add-list').parentNode.hidden=false;$('add-form').removeAttribute('data-k');show(EDIT_BACK)}
 function lpClear(){if(LP_T){clearTimeout(LP_T);LP_T=null}}
-document.addEventListener('pointerdown',function(e){var c=e.target.closest&&e.target.closest('.ncard');if(!c)return;LP_DONE=false;LP_X=e.clientX;LP_Y=e.clientY;lpClear();LP_T=setTimeout(function(){LP_T=null;LP_DONE=true;editNews(c.getAttribute('data-nid'))},550)});
+document.addEventListener('pointerdown',function(e){var c=e.target.closest&&e.target.closest('.ncard,.ev[data-eid]');if(!c)return;LP_DONE=false;LP_X=e.clientX;LP_Y=e.clientY;lpClear();LP_T=setTimeout(function(){LP_T=null;LP_DONE=true;var nid=c.getAttribute('data-nid');if(nid)openSheet('news',nid);else openSheet('events',c.getAttribute('data-eid'))},550)});
 document.addEventListener('pointermove',function(e){if(LP_T&&(Math.abs(e.clientX-LP_X)>10||Math.abs(e.clientY-LP_Y)>10))lpClear()});
 ['pointerup','pointercancel','scroll'].forEach(function(t){document.addEventListener(t,function(){lpClear();if(LP_DONE&&t!=='scroll')setTimeout(function(){LP_DONE=false},400)},true)});
-document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.ncard'))e.preventDefault()});
+document.addEventListener('contextmenu',function(e){if(e.target.closest&&e.target.closest('.ncard,.ev[data-eid]'))e.preventDefault()});
 
 /* クリックの受け取り */
 function markRead(id){var r=LS.get('read',{});if(r[id])return;r[id]=1;LS.set('read',r);var y=window.scrollY;render();window.scrollTo(0,y)}
@@ -482,7 +495,7 @@ $('dlg-no').onclick=closeDlg;
 $('ov').addEventListener('click',function(e){if(e.target.id==='ov')closeDlg()});
 $('dlg-yes').onclick=function(){
   var id=pendingDel;if(!id)return;var b=$('dlg-yes');b.disabled=true;
-  API.call('deleteItem',[ADDK,id]).then(function(d){setData(d);render();toast('削除しました')}).catch(function(){toast('削除できませんでした')}).then(function(){b.disabled=false;closeDlg()});
+  API.call('deleteItem',[DEL_KIND||ADDK,id]).then(function(d){setData(d);render();toast('削除しました')}).catch(function(){toast('削除できませんでした')}).then(function(){b.disabled=false;closeDlg()});
 };
 $('btn-login').onclick=function(){
   var n=$('in-name').value.trim(), s=$('in-store').value.trim();
