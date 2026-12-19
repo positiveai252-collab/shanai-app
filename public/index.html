@@ -39,7 +39,7 @@ h2{margin:0;font-size:18px;font-weight:700}
 .ev .b{display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0;flex:1}
 .muted{font-size:12px;color:var(--text2)}
 .empty{margin:0;padding:14px 0;font-size:14px;color:var(--text2)}
-.tag{font-size:11px;font-weight:700;color:#fff;background:#C2410C;border-radius:999px;padding:2px 8px}
+.tag{font-size:11px;font-weight:700;color:#fff;background:#C2410C;border-radius:999px;padding:2px 8px;white-space:nowrap}.tag.share{background:#2B9AD6}
 .ncard{cursor:pointer;-webkit-tap-highlight-color:transparent}.ncard:active{opacity:.6}.ncard.flash{box-shadow:0 0 0 2px #F7A23B;transition:box-shadow .3s}
 .unread{font-size:11px;font-weight:700;color:var(--accent)}
 .ntitle{margin:0;font-size:16px;font-weight:700;line-height:1.5}
@@ -206,7 +206,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <div class="addhead"><button class="cancel" id="add-cancel">キャンセル</button><h1>追加する</h1><button class="save" id="add-save">保存</button></div>
   <div class="seg" id="add-seg"><button data-k="news">お知らせ</button><button data-k="events">予定</button><button data-k="training">研修</button></div>
   <div class="form" id="add-form"></div>
-  <label class="check" id="add-imp-wrap">「重要」をつける<input type="checkbox" id="add-imp"></label>
+  <div id="add-imp-wrap" style="display:flex;flex-direction:column;gap:8px"><label class="check">「重要」をつける<input type="checkbox" id="add-imp"></label><label class="check">「共有」をつける<input type="checkbox" id="add-share"></label></div>
   <div class="sec">
     <h2 id="add-list-title"></h2>
     <div class="list" id="add-list"></div>
@@ -284,8 +284,8 @@ function trCard(t,showNew){
 }
 function newsCard(n,big){
   var read=LS.get('read',{});
-  if(!big)return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<p class="ntitle" style="font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(n['タイトル'])+'</p></div></div>';
-  return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
+  if(!big)return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<p class="ntitle" style="font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(n['タイトル'])+'</p></div></div>';
+  return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
 }
 function evRows(list){
   if(!list.length)return'<p class="empty">予定はありません</p>';
@@ -371,9 +371,9 @@ function saveAdd(){
   var miss=FORMS[ADDK].filter(function(f){return f[3]&&!item[f[0]]}).map(function(f){return f[0]});
   if(miss.length){toast(miss.join('・')+'を入れてください');return}
   if(ADDK==='training'&&!isSafeUrl(item.URL)){toast('URLは https:// から始まるリンクを入れてください');return}
-  if(ADDK==='news')item['重要']=$('add-imp').checked?'1':'';
+  if(ADDK==='news'){item['重要']=$('add-imp').checked?'1':'';item['共有']=$('add-share').checked?'1':''}
   var btn=$('add-save');btn.disabled=true;
-  API.call('addItem',[ADDK,item,USER]).then(function(d){setData(d);$('add-form').removeAttribute('data-k');$('add-imp').checked=false;render();toast('保存しました')})
+  API.call('addItem',[ADDK,item,USER]).then(function(d){setData(d);$('add-form').removeAttribute('data-k');$('add-imp').checked=false;$('add-share').checked=false;render();toast('保存しました')})
     .catch(function(e){toast(e&&e.message&&e.message!=='error'&&e.message.length<40?e.message:'保存できませんでした。通信を確認してください')}).then(function(){btn.disabled=false});
 }
 
