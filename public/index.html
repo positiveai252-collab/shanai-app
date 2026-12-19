@@ -299,7 +299,7 @@ function render(){
   $('home-date').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日（'+'日月火水木金土'[now.getDay()]+'）';
   $('home-hello').textContent=(USER&&USER.name?USER.name+' さん':'');
   var ns=newsSorted();
-  $('home-news').innerHTML=ns.length?ns.slice(0,3).map(function(n,i){return newsCard(n,i===0)}).join(''):'<div class="card"><p class="empty" style="padding:0">お知らせはまだありません</p></div>';
+  $('home-news').innerHTML=ns.length?ns.slice(0,3).map(function(n,i){return newsCard(n,false)}).join(''):'<div class="card"><p class="empty" style="padding:0">お知らせはまだありません</p></div>';
   $('home-events').innerHTML=evRows(eventsOn(ymd(now)));
   var tr=sortDesc(DATA.training,'追加日');
   $('home-training').innerHTML=tr.length?tr.slice(0,2).map(function(t){return trCard(t,true)}).join(''):'<div class="card"><p class="empty" style="padding:0">研修はまだありません</p></div>';
