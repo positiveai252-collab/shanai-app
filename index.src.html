@@ -423,8 +423,8 @@ function openTraining(id){
 function closePlayer(){$('player').classList.remove('on');$('pl-frame').src='about:blank';render()}
 
 function setData(d){DATA={news:d.news||[],events:d.events||[],training:d.training||[],stores:d.stores||[]}}
-function load(){
-  return API.call('getData',[]).then(function(d){setData(d);LS.set('cache',DATA)}).catch(function(){var c=LS.get('cache',null);if(c)DATA=c;toast('最新の情報を読み込めませんでした')});
+function load(quiet){
+  return API.call('getData',[]).then(function(d){setData(d);LS.set('cache',DATA)}).catch(function(){var c=LS.get('cache',null);if(c)DATA=c;if(!quiet)toast('最新の情報を読み込めませんでした')});
 }
 
 /* 写真の添付 */
@@ -503,6 +503,8 @@ $('btn-login').onclick=function(){
   USER={name:n,store:s};LS.set('user',USER);API.call('login',[USER]).catch(function(){});render();show('home');
 };
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&USER)load().then(render)});
+// 開いている間は1分ごとに最新を取りに行く（追加・編集の画面では止める）
+setInterval(function(){if(!document.hidden&&USER&&CUR!=='add'&&!$('sheet').classList.contains('on')&&!$('ov').classList.contains('on')){var y=window.scrollY;load(true).then(function(){render();window.scrollTo(0,y)})}},60000);
 
 /* 起動 */
 if(ONLINE&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
