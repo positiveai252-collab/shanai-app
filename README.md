@@ -9,3 +9,5 @@
 ## Cloudflare への置き方
 Workers & Pages → 作成 → 「リポジトリをインポート」→ このリポジトリ → デプロイコマンド `npx wrangler deploy` → デプロイ。
 URL は `https://shanai-app.<アカウント>.workers.dev`。
+
+- main に push すると Cloudflare が自動で公開します（GitHub の Cloudflare アプリに shanai-app の許可が必要）。
