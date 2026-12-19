@@ -1,0 +1,9 @@
+{
+  // positive stretch 社内アプリ（Cloudflare Workers）
+  "name": "shanai-app",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // id を書かないと、最初の deploy で KV が自動で作られる
+  "kv_namespaces": [{ "binding": "DATA" }]
+}

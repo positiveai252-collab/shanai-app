@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="社内アプリ">
+<meta name="theme-color" content="#F2F2F7">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>positive stretch 社内アプリ</title>
+<style>
+:root{--accent:#C2540F;--grad:linear-gradient(135deg,#F7A23B 0%,#E8602C 100%);--sub:#2B9AD6;--sub-bg:#E3F2FB;--bg:#F2F2F7;--card:#FFFFFF;--text:#1C1C1E;--text2:#6C6C70;--text3:#3C3C43;--line:#E5E5EA;--red:#B23A0E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button,input,textarea,select{font-family:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+a{color:inherit;text-decoration:none}
+.app{max-width:560px;margin:0 auto;min-height:100vh;position:relative}
+.screen{display:none;padding:36px 20px calc(110px + env(safe-area-inset-bottom));flex-direction:column;gap:18px}
+.screen.on{display:flex}
+.logo-s{position:absolute;top:10px;right:20px;width:80px;height:24px;opacity:.7}
+.date{margin:0;font-size:13px;color:var(--text2)}
+h1{margin:0;font-size:30px;font-weight:700;letter-spacing:.01em}
+h2{margin:0;font-size:18px;font-weight:700}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.links{display:flex;gap:16px;align-items:baseline}
+.link{background:none;border:none;padding:4px 0;font-size:15px;color:var(--accent)}
+.link.b{font-weight:600}
+.sec{display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.list{background:var(--card);border-radius:12px;padding:0 16px}
+.list>*{border-bottom:1px solid var(--line)}
+.list>*:last-child{border-bottom:none}
+.ev{display:flex;gap:14px;padding:12px 0;align-items:flex-start}
+.ev .t{font-size:14px;font-weight:700;width:48px;flex:none}
+.ev .b{display:flex;flex-direction:column;gap:2px;font-size:14px;min-width:0;flex:1}
+.muted{font-size:12px;color:var(--text2)}
+.empty{margin:0;padding:14px 0;font-size:14px;color:var(--text2)}
+.tag{font-size:11px;font-weight:700;color:#fff;background:#C2410C;border-radius:999px;padding:2px 8px}
+.unread{font-size:11px;font-weight:700;color:var(--accent)}
+.ntitle{margin:0;font-size:16px;font-weight:700;line-height:1.5}
+.nbody{margin:0;font-size:13px;color:var(--text3);line-height:1.6;white-space:pre-wrap}
+.tr{background:var(--card);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:center;border:none;text-align:left;width:100%}
+.thumb{width:72px;height:52px;flex:none;border-radius:10px;background:var(--sub-bg);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.tr .b{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.tr .ttl{font-size:15px;font-weight:500}
+.new{font-size:11px;font-weight:700;color:#fff;background:var(--grad);border-radius:999px;padding:2px 8px;flex:none}
+.done{font-size:11px;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:2px 8px;flex:none}
+.search{background:var(--card);border-radius:12px;padding:0 14px;height:44px;display:flex;align-items:center;gap:8px}
+.search input{border:none;outline:none;background:transparent;flex:1;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.chip{height:36px;padding:0 14px;border-radius:999px;border:none;font-size:13px;font-weight:500;background:#fff;color:var(--text);flex:none}
+.chip.on{background:var(--grad);color:#fff}
+.cal{background:var(--card);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.calhead{display:flex;justify-content:space-between;align-items:center}
+.calhead p{margin:0 0 0 4px;font-size:16px;font-weight:700}
+.navbtn{width:44px;height:36px;border:none;background:none;color:var(--accent);font-size:20px}
+.wk,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.wk{font-size:11px;color:var(--text2)}
+.days{row-gap:4px}
+.day{height:40px;border:none;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+.day span:first-child{width:28px;height:28px;line-height:28px;border-radius:999px;font-size:13px}
+.day.sun span:first-child{color:#C2410C}
+.day.today span:first-child{font-weight:700;color:var(--accent)}
+.day.sel span:first-child{background:var(--grad);color:#fff;font-weight:700}
+.dot{width:4px;height:4px;border-radius:999px;background:transparent}
+.day.has .dot{background:var(--sub)}
+.titlerow{display:flex;align-items:center;gap:4px}
+.plus{height:44px;margin-top:14px;padding:0 6px;display:flex;align-items:center;gap:2px;font-size:13px;font-weight:600;color:var(--accent);background:none;border:none}
+.del{height:36px;padding:0 12px;border:1px solid #E5C9BC;border-radius:999px;background:#fff;color:var(--red);font-size:13px;font-weight:500;flex:none}
+nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:rgba(249,249,249,.94);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-top:.5px solid #C6C6C8;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:5}
+nav button{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;color:var(--text2);position:relative}
+nav button.on{color:var(--accent);font-weight:700}
+nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:999px;background:#C2410C;color:#fff;font-size:11px;font-weight:700;line-height:18px;padding:0 5px}
+/* ログイン */
+.login{padding:72px 24px 48px;gap:32px}
+.login .logo-l{width:100%;height:auto;display:block}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label{font-size:13px;font-weight:500}
+.field input,.field select{height:52px;border:1px solid #D1D1D6;border-radius:12px;background:#fff;padding:0 14px;font-size:16px;width:100%}
+.primary{height:52px;border-radius:999px;border:none;background:var(--grad);color:#fff;font-size:16px;font-weight:700;width:100%}
+.primary:disabled{opacity:.5}
+.err{margin:0;font-size:13px;color:var(--red)}
+/* 追加画面 */
+.addhead{display:flex;justify-content:space-between;align-items:center}
+.addhead h1{font-size:17px}
+.cancel{background:none;border:none;font-size:15px;color:var(--text2);padding:10px 0}
+.save{height:36px;padding:0 16px;border:none;border-radius:999px;background:var(--grad);color:#fff;font-size:14px;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--line);border-radius:12px;padding:3px}
+.seg button{height:38px;border:none;border-radius:10px;font-size:14px;font-weight:700;background:transparent;color:var(--text2)}
+.seg button.on{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.form{background:#fff;border-radius:12px;padding:4px 16px}
+.form label{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
+.form label:last-child{border-bottom:none}
+.form span{font-size:12px;color:var(--text2)}
+.form input,.form textarea,.form select{border:none;outline:none;font-size:16px;padding:4px 0;background:transparent;width:100%}
+.form textarea{resize:none}
+.check{display:flex;justify-content:space-between;align-items:center;background:#fff;border-radius:12px;padding:12px 16px;font-size:15px}
+.check input{width:22px;height:22px;accent-color:var(--accent)}
+.note{margin:0;font-size:12px;color:var(--text2);line-height:1.6;display:flex;gap:6px}
+.ic{flex:none;width:16px;height:16px;border:1.5px solid var(--text2);border-radius:999px;font-size:11px;font-weight:700;line-height:13px;text-align:center}
+.mrow{display:flex;align-items:center;gap:12px;padding:10px 0}
+.mrow .b{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;font-size:14px;font-weight:500}
+/* ポップアップ（iPhone風カード） */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.2);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;z-index:20;padding:24px}
+.ov.on{display:flex}
+.dlg{width:300px;max-width:100%;border-radius:24px;background:rgba(239,239,240,.97);border:1.5px solid #fff;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:24px 20px 16px;display:flex;flex-direction:column;gap:8px}
+.dlg h3{margin:0;font-size:18px;font-weight:700}
+.dlg p{margin:0;font-size:13px;color:#595959;line-height:1.6}
+.dlg .btns{display:flex;gap:8px;margin-top:12px}
+.dlg .btns button{flex:1;height:44px;border-radius:22px;border:none;background:#D1D1D3;font-size:14px;font-weight:600;color:#000}
+.dlg .btns button.danger{color:var(--red)}
+.player{position:fixed;inset:0;background:var(--bg);z-index:15;display:none;flex-direction:column}
+.player.on{display:flex}
+.player .top{display:flex;align-items:center;gap:8px;padding:12px 12px 8px}
+.player .back{background:none;border:none;color:var(--accent);font-size:16px;padding:10px 8px}
+.player .frame{width:100%;aspect-ratio:16/9;background:#000;border:none}
+.player .frame.doc{aspect-ratio:auto;flex:1}
+.player .info{padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.player .info h2{font-size:20px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(28,28,30,.9);color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;z-index:30;display:none}
+.toast.on{display:block}
+.loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:14px;background:var(--bg);z-index:40}
+@media (prefers-reduced-motion:no-preference){.screen.on{animation:fade .18s ease-out}}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="loading" id="loading">読み込み中…</div>
+
+<!-- ログイン -->
+<section class="screen login" id="s-login">
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <h1 style="margin:0 0 8px"><img class="logo-l" src="__LOGO__" alt="positive stretch"></h1>
+    <p style="margin:0;font-size:15px;font-weight:600">社内アプリ</p>
+    <p style="margin:0;font-size:14px;color:var(--text3);line-height:1.6">はじめに一度だけ、お名前と店舗を登録してください。次回からは自動で開きます。</p>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <div class="field"><label for="in-name">お名前</label><input id="in-name" type="text" placeholder="例：山田 花子" autocomplete="name" maxlength="40"></div>
+    <div class="field"><label for="in-store">店舗名</label><input id="in-store" type="text" list="store-list" placeholder="例：〇〇店" maxlength="40" autocomplete="off"><datalist id="store-list"></datalist></div>
+    <p class="err" id="login-err" hidden></p>
+  </div>
+  <button class="primary" id="btn-login">はじめる</button>
+</section>
+
+<!-- ホーム -->
+<section class="screen" id="s-home">
+  <img class="logo-s" src="__LOGO__" alt="positive stretch">
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <p class="date" id="home-date"></p>
+    <h1 id="home-hello">おはようございます</h1>
+  </div>
+  <div class="sec">
+    <div class="row"><h2>社内のお知らせ</h2><div class="links"><button class="link b" data-add="news">＋ 追加</button><button class="link" data-go="news">すべて見る</button></div></div>
+    <div id="home-news" class="sec" style="gap:10px"></div>
+  </div>
+  <div class="sec">
+    <div class="row"><h2>今日の予定</h2><button class="link b" data-add="events">＋ 追加</button></div>
+    <div class="list" id="home-events"></div>
+  </div>
+  <div class="sec">
+    <div class="row"><h2>研修のお知らせ</h2><button class="link" data-go="training">研修一覧</button></div>
+    <div id="home-training" class="sec" style="gap:10px"></div>
+  </div>
+</section>
+
+<!-- 研修 -->
+<section class="screen" id="s-training">
+  <img class="logo-s" src="__LOGO__" alt="positive stretch">
+  <div class="titlerow"><h1>研修</h1><button class="plus" data-add="training" aria-label="研修を追加"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>追加</button></div>
+  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6C6C70" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="tr-q" type="search" placeholder="動画・資料をさがす" aria-label="動画・資料をさがす"></label>
+  <div class="chips" id="tr-cats"></div>
+  <div class="sec" id="tr-list" style="gap:12px"></div>
+</section>
+
+<!-- 予定 -->
+<section class="screen" id="s-calendar">
+  <img class="logo-s" src="__LOGO__" alt="positive stretch">
+  <div class="titlerow"><h1>予定</h1><button class="plus" data-add="events" aria-label="予定を追加"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>追加</button></div>
+  <div class="cal">
+    <div class="calhead"><button class="navbtn" id="cal-prev" aria-label="前の月">‹</button><p id="cal-title"></p><button class="navbtn" id="cal-next" aria-label="次の月">›</button></div>
+    <div class="wk"><span>日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span></div>
+    <div class="days" id="cal-days"></div>
+  </div>
+  <div class="sec">
+    <h2 id="cal-sel-title"></h2>
+    <div class="list" id="cal-events"></div>
+  </div>
+</section>
+
+<!-- お知らせ -->
+<section class="screen" id="s-news">
+  <img class="logo-s" src="__LOGO__" alt="positive stretch">
+  <div class="titlerow"><h1>お知らせ</h1><button class="plus" data-add="news" aria-label="お知らせを追加"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>追加</button></div>
+  <div class="sec" id="news-list" style="gap:10px"></div>
+</section>
+
+<!-- 追加と削除 -->
+<section class="screen" id="s-add">
+  <div class="addhead"><button class="cancel" id="add-cancel">キャンセル</button><h1>追加する</h1><button class="save" id="add-save">保存</button></div>
+  <div class="seg" id="add-seg"><button data-k="news">お知らせ</button><button data-k="events">予定</button><button data-k="training">研修</button></div>
+  <div class="form" id="add-form"></div>
+  <label class="check" id="add-imp-wrap">「重要」をつける<input type="checkbox" id="add-imp"></label>
+  <div class="sec">
+    <h2 id="add-list-title"></h2>
+    <div class="list" id="add-list"></div>
+    <p class="note"><span class="ic">!</span><span>ログインした人なら誰でも追加・削除できます。削除するときは確認が出ます。</span></p>
+  </div>
+</section>
+
+<nav id="nav" hidden>
+  <button data-go="home" aria-label="ホーム"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>ホーム</button>
+  <button data-go="training" aria-label="研修"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><polygon points="10,9 15,12 10,15"/></svg>研修</button>
+  <button data-go="calendar" aria-label="予定"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>予定</button>
+  <button data-go="news" aria-label="お知らせ"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>お知らせ<span class="badge" id="nav-badge" hidden></span></button>
+</nav>
+
+<div class="player" id="player">
+  <div class="top"><button class="back" id="pl-back">‹ もどる</button></div>
+  <iframe class="frame" id="pl-frame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="研修"></iframe>
+  <div class="info"><p class="muted" id="pl-meta"></p><h2 id="pl-title"></h2><p class="nbody" id="pl-desc"></p><a class="link" id="pl-open" target="_blank" rel="noopener">別の画面で開く</a></div>
+</div>
+
+<div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><h3 id="dlg-t"></h3><p id="dlg-p"></p><div class="btns"><button id="dlg-no">やめる</button><button id="dlg-yes" class="danger">削除する</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var DATA={news:[],events:[],training:[],stores:[]};
+var USER=null, CUR='home', CAT='すべて', ADDK='news';
+var VIEW=new Date(); VIEW.setDate(1);
+var SEL=ymd(new Date());
+var LS={get:function(k,d){try{var v=localStorage.getItem('ps_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem('ps_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* サーバーとのやりとり（Apps Script）。ない時は端末だけで動く見本モード */
+var ONLINE=location.protocol.indexOf('http')===0;
+function post(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'error');return d})})}
+var API=ONLINE?{
+  call:function(fn,args){
+    if(fn==='getData')return fetch('/api/data',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json()});
+    if(fn==='addItem')return post('/api/add',{kind:args[0],item:args[1],user:args[2]});
+    if(fn==='deleteItem')return post('/api/delete',{kind:args[0],id:args[1],user:USER});
+    if(fn==='logView')return post('/api/log',{user:args[0],id:args[1],title:args[2]});
+    if(fn==='login')return post('/api/login',{user:args[0]});
+  }
+}:{
+  call:function(fn,args){
+    var db=LS.get('demo',null)||{news:[],events:[],training:[],stores:[]};
+    if(fn==='addItem'){var it=args[1];it.id=Math.random().toString(36).slice(2,10);it['作成者']=args[2].name;it['作成日時']=ymd(new Date());if(args[0]==='training'&&!it['追加日'])it['追加日']=ymd(new Date());db[args[0]].push(it)}
+    if(fn==='deleteItem'){db[args[0]]=db[args[0]].filter(function(x){return x.id!==args[1]})}
+    if(fn==='login'&&db.stores.indexOf(args[0].store)<0)db.stores.push(args[0].store);
+    LS.set('demo',db);return Promise.resolve(fn==='logView'||fn==='login'?true:db);
+  }
+};
+
+function ymd(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function md(s){if(!s)return'';var p=s.split('-');return p.length<3?s:(+p[1])+'/'+(+p[2])}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){el.classList.remove('on')},2200)}
+function sortDesc(a,k){return a.slice().sort(function(x,y){return (y[k]||'').localeCompare(x[k]||'')})}
+
+function ytId(u){var m=String(u).match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);return m?m[1]:null}
+function driveId(u){var m=String(u).match(/\/d\/([A-Za-z0-9_-]{10,})/)||String(u).match(/[?&]id=([A-Za-z0-9_-]{10,})/);return m?m[1]:null}
+function isSafeUrl(u){return /^https:\/\//i.test(String(u||''))}
+
+var PLAY='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B9AD6" stroke-width="2" aria-hidden="true"><polygon points="8,5 19,12 8,19"/></svg>';
+var DOC='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2B9AD6" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>';
+
+function trCard(t,showNew){
+  var id=ytId(t.URL), thumb=id?'<img src="https://i.ytimg.com/vi/'+id+'/mqdefault.jpg" alt="" loading="lazy">':(driveId(t.URL)?DOC:PLAY);
+  var isNew=showNew&&t['追加日']&&(Date.now()-new Date(t['追加日']).getTime()<14*864e5);
+  var done=(LS.get('done',{}))[t.id];
+  var meta=[t['カテゴリ'],t['追加日']?md(t['追加日'])+'追加':''].filter(Boolean).join('・');
+  return '<button class="tr" data-tr="'+esc(t.id)+'"><div class="thumb">'+thumb+'</div><div class="b"><span class="ttl">'+esc(t['タイトル'])+'</span><span class="muted">'+esc(meta)+'</span></div>'+(isNew?'<span class="new">NEW</span>':(done?'<span class="done">受講済</span>':''))+'</button>';
+}
+function newsCard(n,big){
+  var read=LS.get('read',{});
+  return '<div class="card"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
+}
+function evRows(list){
+  if(!list.length)return'<p class="empty">予定はありません</p>';
+  return list.map(function(e){return '<div class="ev"><span class="t">'+esc(e['時間']||'終日')+'</span><div class="b"><span>'+esc(e['タイトル'])+'</span><span class="muted">'+esc([e['対象'],(e['担当']||e['作成者'])?'担当 '+(e['担当']||e['作成者']):''].filter(Boolean).join('・'))+'</span></div></div>'}).join('');
+}
+function eventsOn(day){return DATA.events.filter(function(e){return e['日付']===day}).sort(function(a,b){return (a['時間']||'00').localeCompare(b['時間']||'00')})}
+function newsSorted(){return DATA.news.slice().sort(function(a,b){return (b['重要']==='1')-(a['重要']==='1')||(b['日付']||'').localeCompare(a['日付']||'')||(b['作成日時']||'').localeCompare(a['作成日時']||'')})}
+
+function render(){
+  var now=new Date(), h=now.getHours();
+  $('home-date').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日（'+'日月火水木金土'[now.getDay()]+'）';
+  $('home-hello').textContent=(h<11?'おはようございます':h<18?'こんにちは':'おつかれさまです');
+  var ns=newsSorted();
+  $('home-news').innerHTML=ns.length?ns.slice(0,3).map(function(n,i){return newsCard(n,i===0)}).join(''):'<div class="card"><p class="empty" style="padding:0">お知らせはまだありません</p></div>';
+  $('home-events').innerHTML=evRows(eventsOn(ymd(now)));
+  var tr=sortDesc(DATA.training,'追加日');
+  $('home-training').innerHTML=tr.length?tr.slice(0,2).map(function(t){return trCard(t,true)}).join(''):'<div class="card"><p class="empty" style="padding:0">研修はまだありません</p></div>';
+  // 研修
+  var cats=['すべて'];DATA.training.forEach(function(t){if(t['カテゴリ']&&cats.indexOf(t['カテゴリ'])<0)cats.push(t['カテゴリ'])});
+  if(cats.indexOf(CAT)<0)CAT='すべて';
+  $('tr-cats').innerHTML=cats.map(function(c){return '<button class="chip'+(c===CAT?' on':'')+'" data-cat="'+esc(c)+'">'+esc(c)+'</button>'}).join('');
+  var q=$('tr-q').value.trim().toLowerCase();
+  var list=tr.filter(function(t){return (CAT==='すべて'||t['カテゴリ']===CAT)&&(!q||(t['タイトル']+' '+t['説明']).toLowerCase().indexOf(q)>=0)});
+  $('tr-list').innerHTML=list.length?list.map(function(t){return trCard(t,true)}).join(''):'<p class="empty">見つかりませんでした</p>';
+  // 予定
+  var y=VIEW.getFullYear(), m=VIEW.getMonth();
+  $('cal-title').textContent=y+'年'+(m+1)+'月';
+  var first=new Date(y,m,1).getDay(), last=new Date(y,m+1,0).getDate(), today=ymd(now), cells='';
+  var has={};DATA.events.forEach(function(e){has[e['日付']]=1});
+  for(var i=0;i<first;i++)cells+='<span></span>';
+  for(var d=1;d<=last;d++){var k=ymd(new Date(y,m,d));var dow=(first+d-1)%7;
+    cells+='<button class="day'+(dow===0?' sun':'')+(k===today?' today':'')+(k===SEL?' sel':'')+(has[k]?' has':'')+'" data-day="'+k+'" aria-label="'+(m+1)+'月'+d+'日"><span>'+d+'</span><span class="dot"></span></button>'}
+  $('cal-days').innerHTML=cells;
+  $('cal-sel-title').textContent=md(SEL).replace('/','月')+'日の予定';
+  $('cal-events').innerHTML=evRows(eventsOn(SEL));
+  // お知らせ
+  $('news-list').innerHTML=ns.length?ns.map(function(n){return newsCard(n,true)}).join(''):'<p class="empty">お知らせはまだありません</p>';
+  var read=LS.get('read',{}), un=ns.filter(function(n){return !read[n.id]}).length;
+  $('nav-badge').hidden=!un;$('nav-badge').textContent=un;
+  renderAdd();
+}
+
+function show(name){
+  CUR=name;
+  ['login','home','training','calendar','news','add'].forEach(function(s){$('s-'+s).classList.toggle('on',s===name)});
+  $('nav').hidden=(name==='login'||name==='add');
+  Array.prototype.forEach.call(document.querySelectorAll('nav button'),function(b){b.classList.toggle('on',b.getAttribute('data-go')===name)});
+  if(name==='news'){var r=LS.get('read',{});DATA.news.forEach(function(n){r[n.id]=1});setTimeout(function(){LS.set('read',r)},800)}
+  window.scrollTo(0,0);
+}
+
+/* 追加画面 */
+var FORMS={
+  news:[['タイトル','text','例：年末の営業時間',1],['日付','date','',1],['担当','text','担当か入力した人の名前',1],['内容','textarea','くわしい内容（なくても可）']],
+  events:[['タイトル','text','例：店長ミーティング',1],['日付','date','',1],['時間','time','空欄なら「終日」'],['担当','text','担当か入力した人の名前',1],['対象','text','例：全員・店長・新人スタッフ']],
+  training:[['タイトル','text','例：肩まわりのストレッチ',1],['カテゴリ','list','',1],['URL','url','YouTube限定公開やGoogleドライブのリンク',1],['説明','textarea','なくても可']]
+};
+function renderAdd(){
+  Array.prototype.forEach.call($('add-seg').children,function(b){b.classList.toggle('on',b.getAttribute('data-k')===ADDK)});
+  var cats=['ストレッチ','接客'];DATA.training.forEach(function(t){if(t['カテゴリ']&&cats.indexOf(t['カテゴリ'])<0)cats.push(t['カテゴリ'])});
+  if(!$('add-form').getAttribute('data-k')||$('add-form').getAttribute('data-k')!==ADDK){
+    $('add-form').setAttribute('data-k',ADDK);
+    $('add-form').innerHTML=FORMS[ADDK].map(function(f){
+      var id='f-'+f[0], inp;
+      if(f[1]==='textarea')inp='<textarea id="'+id+'" rows="3" placeholder="'+f[2]+'"></textarea>';
+      else if(f[1]==='list')inp='<input id="'+id+'" list="cat-list" placeholder="例：ストレッチ・接客・資料"><datalist id="cat-list">'+cats.map(function(c){return '<option value="'+esc(c)+'">'}).join('')+'</datalist>';
+      else inp='<input id="'+id+'" type="'+f[1]+'" placeholder="'+f[2]+'"'+(f[1]==='date'?' value="'+(ADDK==='events'?SEL:ymd(new Date()))+'"':'')+(f[0]==='担当'&&USER?' value="'+esc(USER.name)+'"':'')+' maxlength="'+(f[1]==='url'?500:f[1]==='text'?60:20)+'">';
+      return '<label><span>'+f[0]+(f[3]?'（必須）':'')+'</span>'+inp+'</label>';
+    }).join('');
+  }
+  $('add-imp-wrap').hidden=ADDK!=='news';
+  var names={news:'登録中のお知らせ',events:'登録中の予定',training:'登録中の研修'};
+  $('add-list-title').textContent=names[ADDK];
+  var list=ADDK==='news'?newsSorted():ADDK==='events'?sortDesc(DATA.events,'日付'):sortDesc(DATA.training,'追加日');
+  $('add-list').innerHTML=list.length?list.map(function(x){
+    var meta=ADDK==='events'?md(x['日付'])+' '+(x['時間']||'終日'):ADDK==='news'?md(x['日付']):(x['カテゴリ']||'');
+    if(x['担当']||x['作成者'])meta+='・'+(x['担当']?'担当 '+x['担当']:x['作成者']);
+    return '<div class="mrow"><div class="b"><span>'+esc(x['タイトル'])+'</span><span class="muted">'+esc(meta)+'</span></div><button class="del" data-del="'+esc(x.id)+'" data-title="'+esc(x['タイトル'])+'">削除</button></div>';
+  }).join(''):'<p class="empty">まだありません</p>';
+}
+function val(n){var el=$('f-'+n);return el?el.value.trim():''}
+function saveAdd(){
+  var item={};FORMS[ADDK].forEach(function(f){item[f[0]]=val(f[0])});
+  var miss=FORMS[ADDK].filter(function(f){return f[3]&&!item[f[0]]}).map(function(f){return f[0]});
+  if(miss.length){toast(miss.join('・')+'を入れてください');return}
+  if(ADDK==='training'&&!isSafeUrl(item.URL)){toast('URLは https:// から始まるリンクを入れてください');return}
+  if(ADDK==='news')item['重要']=$('add-imp').checked?'1':'';
+  var btn=$('add-save');btn.disabled=true;
+  API.call('addItem',[ADDK,item,USER]).then(function(d){setData(d);$('add-form').removeAttribute('data-k');$('add-imp').checked=false;render();toast('保存しました')})
+    .catch(function(e){toast(e&&e.message&&e.message!=='error'&&e.message.length<40?e.message:'保存できませんでした。通信を確認してください')}).then(function(){btn.disabled=false});
+}
+
+/* 削除の確認 */
+var pendingDel=null;
+function askDelete(id,title){pendingDel=id;$('dlg-t').textContent='削除しますか？';$('dlg-p').textContent='「'+title+'」を削除します。全員の画面から消え、元に戻せません。';$('ov').classList.add('on');$('dlg-no').focus()}
+function closeDlg(){$('ov').classList.remove('on');pendingDel=null}
+
+/* 研修を開く */
+function openTraining(id){
+  var t=DATA.training.filter(function(x){return x.id===id})[0];if(!t)return;
+  var y=ytId(t.URL), g=driveId(t.URL), src='';
+  if(y)src='https://www.youtube-nocookie.com/embed/'+y+'?rel=0&playsinline=1';
+  else if(g)src='https://drive.google.com/file/d/'+g+'/preview';
+  var fr=$('pl-frame');fr.classList.toggle('doc',!y);
+  fr.src=src||'about:blank';fr.hidden=!src;
+  $('pl-title').textContent=t['タイトル'];$('pl-desc').textContent=t['説明']||'';
+  $('pl-meta').textContent=[t['カテゴリ'],t['追加日']?md(t['追加日'])+'追加':''].filter(Boolean).join('・');
+  var op=$('pl-open');if(isSafeUrl(t.URL)){op.href=t.URL;op.hidden=false}else op.hidden=true;
+  $('player').classList.add('on');
+  var dn=LS.get('done',{});dn[t.id]=1;LS.set('done',dn);
+  API.call('logView',[USER,t.id,t['タイトル']]).catch(function(){});
+}
+function closePlayer(){$('player').classList.remove('on');$('pl-frame').src='about:blank';render()}
+
+function setData(d){DATA={news:d.news||[],events:d.events||[],training:d.training||[],stores:d.stores||[]}}
+function load(){
+  return API.call('getData',[]).then(function(d){setData(d);LS.set('cache',DATA)}).catch(function(){var c=LS.get('cache',null);if(c)DATA=c;toast('最新の情報を読み込めませんでした')});
+}
+
+/* クリックの受け取り */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button,a');if(!t)return;
+  var go=t.getAttribute('data-go');if(go){show(go);return}
+  var add=t.getAttribute('data-add');if(add){ADDK=add;$('add-form').removeAttribute('data-k');renderAdd();show('add');return}
+  var cat=t.getAttribute('data-cat');if(cat){CAT=cat;render();return}
+  var day=t.getAttribute('data-day');if(day){SEL=day;render();return}
+  var tr=t.getAttribute('data-tr');if(tr){openTraining(tr);return}
+  var del=t.getAttribute('data-del');if(del){askDelete(del,t.getAttribute('data-title'));return}
+  var k=t.getAttribute('data-k');if(k&&t.parentNode.id==='add-seg'){ADDK=k;renderAdd();return}
+});
+$('tr-q').addEventListener('input',render);
+$('cal-prev').onclick=function(){VIEW.setMonth(VIEW.getMonth()-1);render()};
+$('cal-next').onclick=function(){VIEW.setMonth(VIEW.getMonth()+1);render()};
+$('add-cancel').onclick=function(){show('home')};
+$('add-save').onclick=saveAdd;
+$('pl-back').onclick=closePlayer;
+$('dlg-no').onclick=closeDlg;
+$('ov').addEventListener('click',function(e){if(e.target.id==='ov')closeDlg()});
+$('dlg-yes').onclick=function(){
+  var id=pendingDel;if(!id)return;var b=$('dlg-yes');b.disabled=true;
+  API.call('deleteItem',[ADDK,id]).then(function(d){setData(d);render();toast('削除しました')}).catch(function(){toast('削除できませんでした')}).then(function(){b.disabled=false;closeDlg()});
+};
+$('btn-login').onclick=function(){
+  var n=$('in-name').value.trim(), s=$('in-store').value.trim();
+  if(!n||!s){$('login-err').textContent='お名前と店舗を入れてください';$('login-err').hidden=false;return}
+  USER={name:n,store:s};LS.set('user',USER);API.call('login',[USER]).catch(function(){});render();show('home');
+};
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&USER)load().then(render)});
+
+/* 起動 */
+if(ONLINE&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
+USER=LS.get('user',null);
+var c=LS.get('cache',null);if(c)DATA=c;
+load().then(function(){
+  $('store-list').innerHTML=DATA.stores.map(function(s){return '<option value="'+esc(s)+'">'}).join('');
+  render();$('loading').hidden=true;$('loading').style.display='none';
+  show(USER?'home':'login');
+});
+})();
+</script>
+</body>
+</html>
