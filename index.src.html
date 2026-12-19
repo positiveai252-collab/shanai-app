@@ -40,6 +40,16 @@ h2{margin:0;font-size:18px;font-weight:700}
 .muted{font-size:12px;color:var(--text2)}
 .empty{margin:0;padding:14px 0;font-size:14px;color:var(--text2)}
 .tag{font-size:11px;font-weight:700;color:#fff;background:#C2410C;border-radius:999px;padding:2px 8px;white-space:nowrap}.tag.share{background:#2B9AD6}
+.phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.phgrid button{padding:0;border:none;background:#E5E5EA;border-radius:10px;overflow:hidden;aspect-ratio:1;position:relative}
+.phgrid img{width:100%;height:100%;object-fit:cover;display:block}
+.phgrid.one{grid-template-columns:1fr}.phgrid.one button{aspect-ratio:4/3}
+.phx{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;font-size:14px;line-height:24px;text-align:center}
+.phadd{display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;border-radius:12px;padding:12px 16px;font-size:15px;color:var(--accent);font-weight:600;border:none;width:100%}
+.phico{flex:none;color:#8E8E93}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:30;display:none;align-items:center;justify-content:center}
+.viewer.on{display:flex}.viewer img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer button{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:16px;background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:16px;padding:6px 14px;font-size:15px}
 .ncard{cursor:pointer;-webkit-tap-highlight-color:transparent}.ncard:active{opacity:.6}.ncard{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.ncard.flash{box-shadow:0 0 0 2px #F7A23B;transition:box-shadow .3s}
 .unread{font-size:11px;font-weight:700;color:var(--accent)}
 .ntitle{margin:0;font-size:16px;font-weight:700;line-height:1.5}
@@ -207,7 +217,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <div class="addhead"><button class="cancel" id="add-cancel">キャンセル</button><h1 id="add-h1">追加する</h1><button class="save" id="add-save">保存</button></div>
   <div class="seg" id="add-seg"><button data-k="news">お知らせ</button><button data-k="events">予定</button><button data-k="training">研修</button></div>
   <div class="form" id="add-form"></div>
-  <div id="add-imp-wrap" style="display:flex;flex-direction:column;gap:8px"><label class="check">「重要」をつける<input type="checkbox" id="add-imp"></label><label class="check">「共有」をつける<input type="checkbox" id="add-share"></label></div>
+  <div id="add-imp-wrap" style="display:flex;flex-direction:column;gap:8px"><div id="ph-edit" class="phgrid" hidden></div><label class="phadd" id="ph-addbtn"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l2-2h4l2 2"/></svg>写真を添付<input type="file" id="ph-input" accept="image/*" multiple hidden></label><label class="check">「重要」をつける<input type="checkbox" id="add-imp"></label><label class="check">「共有」をつける<input type="checkbox" id="add-share"></label></div>
   <div class="sec">
     <h2 id="add-list-title"></h2>
     <div class="list" id="add-list"></div>
@@ -232,6 +242,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
 <div class="toast" id="toast" role="status"></div>
 </div>
 
+<div class="viewer" id="viewer"><img id="viewer-img" alt="添付写真"><button id="viewer-close">閉じる</button></div>
 <script>
 (function(){
 'use strict';
@@ -249,6 +260,7 @@ var API=ONLINE?{
   call:function(fn,args){
     if(fn==='getData')return fetch('/api/data',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json()});
     if(fn==='addItem')return post('/api/add',{kind:args[0],item:args[1],user:args[2]});
+    if(fn==='uploadImg')return post('/api/img',{data:args[0],user:USER}).then(function(d){return d.id});
     if(fn==='updateItem')return post('/api/update',{kind:args[0],id:args[1],item:args[2],user:USER});
     if(fn==='deleteItem')return post('/api/delete',{kind:args[0],id:args[1],user:USER});
     if(fn==='logView')return post('/api/log',{user:args[0],id:args[1],title:args[2]});
@@ -258,6 +270,7 @@ var API=ONLINE?{
   call:function(fn,args){
     var db=LS.get('demo',null)||{news:[],events:[],training:[],stores:[]};
     if(fn==='addItem'){var it=args[1];it.id=Math.random().toString(36).slice(2,10);it['作成者']=args[2].name;it['作成日時']=ymd(new Date());if(args[0]==='training'&&!it['追加日'])it['追加日']=ymd(new Date());db[args[0]].push(it)}
+    if(fn==='uploadImg'){var im=LS.get('demoimg',{}),nid=Math.random().toString(16).slice(2,14);while(nid.length<12)nid+='0';im[nid]=args[0];LS.set('demoimg',im);return Promise.resolve(nid)}
     if(fn==='updateItem'){db[args[0]].forEach(function(x){if(x.id===args[1])Object.assign(x,args[2])})}
     if(fn==='deleteItem'){db[args[0]]=db[args[0]].filter(function(x){return x.id!==args[1]})}
     if(fn==='login'&&db.stores.indexOf(args[0].store)<0)db.stores.push(args[0].store);
@@ -285,10 +298,12 @@ function trCard(t,showNew){
   var meta=[t['カテゴリ'],t['追加日']?md(t['追加日'])+'追加':''].filter(Boolean).join('・');
   return '<button class="tr" data-tr="'+esc(t.id)+'"><div class="thumb">'+thumb+'</div><div class="b"><span class="ttl">'+esc(t['タイトル'])+'</span><span class="muted">'+esc(meta)+'</span></div>'+(isNew?'<span class="new">NEW</span>':(done?'<span class="done">受講済</span>':''))+'</button>';
 }
+function imgSrc(id){if(ONLINE)return '/api/img/'+id;var im=LS.get('demoimg',{});return im[id]||''}
+function photoIds(n){return String(n['写真']||'').split(',').filter(Boolean)}
 function newsCard(n,big){
   var read=LS.get('read',{});
-  if(!big)return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<p class="ntitle" style="font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(n['タイトル'])+'</p></div></div>';
-  return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
+  if(!big)return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<p class="ntitle" style="font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(n['タイトル'])+'</p>'+(photoIds(n).length?'<svg class="phico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-label="写真あり"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>':'')+'</div></div>';
+  return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(n['共有']==='1'?'<span class="tag share">共有</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+(function(ps){return ps.length?'<div class="phgrid'+(ps.length===1?' one':'')+'">'+ps.map(function(id){return '<button data-img="'+esc(id)+'" aria-label="写真を大きく見る"><img loading="lazy" src="'+esc(imgSrc(id))+'" alt=""></button>'}).join('')+'</div>':''})(photoIds(n))+'</div>';
 }
 function evRows(list){
   if(!list.length)return'<p class="empty">予定はありません</p>';
@@ -377,7 +392,7 @@ function saveAdd(){
   if(ADDK==='news'){item['重要']=$('add-imp').checked?'1':'';item['共有']=$('add-share').checked?'1':''}
   var btn=$('add-save');btn.disabled=true;
   var editing=EDIT_ID;
-  (editing?API.call('updateItem',[ADDK,editing,item]):API.call('addItem',[ADDK,item,USER])).then(function(d){setData(d);$('add-form').removeAttribute('data-k');$('add-imp').checked=false;$('add-share').checked=false;render();toast(editing?'変更しました':'保存しました');if(editing)endEdit()})
+  (ADDK==='news'?uploadPhotos():Promise.resolve([])).then(function(ids){if(ADDK==='news')item['写真']=ids.join(',');return editing?API.call('updateItem',[ADDK,editing,item]):API.call('addItem',[ADDK,item,USER])}).then(function(d){if(!editing){PHOTOS=[];renderPhotos()}setData(d);$('add-form').removeAttribute('data-k');$('add-imp').checked=false;$('add-share').checked=false;render();toast(editing?'変更しました':'保存しました');if(editing)endEdit()})
     .catch(function(e){toast(e&&e.message&&e.message!=='error'&&e.message.length<40?e.message:'保存できませんでした。通信を確認してください')}).then(function(){btn.disabled=false});
 }
 
@@ -408,6 +423,18 @@ function load(){
   return API.call('getData',[]).then(function(d){setData(d);LS.set('cache',DATA)}).catch(function(){var c=LS.get('cache',null);if(c)DATA=c;toast('最新の情報を読み込めませんでした')});
 }
 
+/* 写真の添付 */
+var PHOTOS=[]; // {id} 保存済み or {data} これから送る
+function renderPhotos(){var g=$('ph-edit');g.hidden=!PHOTOS.length;g.className='phgrid';
+  g.innerHTML=PHOTOS.map(function(p,i){return '<button data-phdel="'+i+'" aria-label="この写真を外す"><img src="'+esc(p.data||imgSrc(p.id))+'" alt=""><span class="phx">×</span></button>'}).join('');
+  $('ph-addbtn').hidden=PHOTOS.length>=6}
+function shrink(file){return new Promise(function(ok,ng){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var m=1600,w=im.naturalWidth,h=im.naturalHeight,r=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*r);c.height=Math.round(h*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.82))};im.onerror=function(){URL.revokeObjectURL(u);ng(new Error('この写真は読み込めませんでした'))};im.src=u})}
+$('ph-input').addEventListener('change',function(e){var fs=Array.prototype.slice.call(e.target.files||[]).slice(0,6-PHOTOS.length);e.target.value='';
+  fs.reduce(function(pr,f){return pr.then(function(){return shrink(f).then(function(d){PHOTOS.push({data:d});renderPhotos()})})},Promise.resolve()).catch(function(err){toast(err.message)})});
+function uploadPhotos(){return PHOTOS.reduce(function(pr,p){return pr.then(function(ids){if(p.id)return ids.concat(p.id);return API.call('uploadImg',[p.data]).then(function(id){p.id=id;delete p.data;return ids.concat(id)})})},Promise.resolve([]))}
+function openViewer(id){$('viewer-img').src=imgSrc(id);$('viewer').classList.add('on')}
+$('viewer').addEventListener('click',function(){$('viewer').classList.remove('on');$('viewer-img').removeAttribute('src')});
+
 /* お知らせの長押しで編集 */
 var EDIT_ID=null, EDIT_BACK='news', LP_DONE=false, LP_T=null, LP_X=0, LP_Y=0;
 function editNews(id){
@@ -416,10 +443,11 @@ function editNews(id){
   $('add-form').removeAttribute('data-k');renderAdd();
   ['タイトル','日付','担当','内容'].forEach(function(k){var el=$('f-'+k);if(el)el.value=n[k]||''});
   $('add-imp').checked=n['重要']==='1';$('add-share').checked=n['共有']==='1';
+  PHOTOS=photoIds(n).map(function(id){return {id:id}});renderPhotos();
   $('add-h1').textContent='編集する';$('add-seg').hidden=true;$('add-list').parentNode.hidden=true;
   show('add');if(navigator.vibrate)navigator.vibrate(15);
 }
-function endEdit(){EDIT_ID=null;$('add-h1').textContent='追加する';$('add-seg').hidden=false;$('add-list').parentNode.hidden=false;$('add-form').removeAttribute('data-k');show(EDIT_BACK)}
+function endEdit(){EDIT_ID=null;PHOTOS=[];renderPhotos();$('add-h1').textContent='追加する';$('add-seg').hidden=false;$('add-list').parentNode.hidden=false;$('add-form').removeAttribute('data-k');show(EDIT_BACK)}
 function lpClear(){if(LP_T){clearTimeout(LP_T);LP_T=null}}
 document.addEventListener('pointerdown',function(e){var c=e.target.closest&&e.target.closest('.ncard');if(!c)return;LP_DONE=false;LP_X=e.clientX;LP_Y=e.clientY;lpClear();LP_T=setTimeout(function(){LP_T=null;LP_DONE=true;editNews(c.getAttribute('data-nid'))},550)});
 document.addEventListener('pointermove',function(e){if(LP_T&&(Math.abs(e.clientX-LP_X)>10||Math.abs(e.clientY-LP_Y)>10))lpClear()});
@@ -434,6 +462,8 @@ document.addEventListener('click',function(e){var c=e.target.closest('.ncard');i
 document.addEventListener('keydown',function(e){var c=e.target.closest&&e.target.closest('.ncard');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();markRead(c.getAttribute('data-nid'))}});
 document.addEventListener('click',function(e){
   var t=e.target.closest('button,a');if(!t)return;
+  var img=t.getAttribute('data-img');if(img){openViewer(img);return}
+  var pd=t.getAttribute('data-phdel');if(pd!==null){PHOTOS.splice(+pd,1);renderPhotos();return}
   var go=t.getAttribute('data-go');if(go){show(go);return}
   var add=t.getAttribute('data-add');if(add){ADDK=add;$('add-form').removeAttribute('data-k');renderAdd();show('add');return}
   var cat=t.getAttribute('data-cat');if(cat){CAT=cat;render();return}
@@ -445,7 +475,7 @@ document.addEventListener('click',function(e){
 $('tr-q').addEventListener('input',render);
 $('cal-prev').onclick=function(){VIEW.setMonth(VIEW.getMonth()-1);render()};
 $('cal-next').onclick=function(){VIEW.setMonth(VIEW.getMonth()+1);render()};
-$('add-cancel').onclick=function(){if(EDIT_ID){endEdit();return}show('home')};
+$('add-cancel').onclick=function(){if(EDIT_ID){endEdit();return}PHOTOS=[];renderPhotos();show('home')};
 $('add-save').onclick=saveAdd;
 $('pl-back').onclick=closePlayer;
 $('dlg-no').onclick=closeDlg;
