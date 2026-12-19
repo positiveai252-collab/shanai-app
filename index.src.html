@@ -284,6 +284,7 @@ function trCard(t,showNew){
 }
 function newsCard(n,big){
   var read=LS.get('read',{});
+  if(!big)return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<p class="ntitle" style="font-size:15px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(n['タイトル'])+'</p></div></div>';
   return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
 }
 function evRows(list){
