@@ -40,6 +40,7 @@ h2{margin:0;font-size:18px;font-weight:700}
 .muted{font-size:12px;color:var(--text2)}
 .empty{margin:0;padding:14px 0;font-size:14px;color:var(--text2)}
 .tag{font-size:11px;font-weight:700;color:#fff;background:#C2410C;border-radius:999px;padding:2px 8px}
+.ncard{cursor:pointer;-webkit-tap-highlight-color:transparent}.ncard:active{opacity:.6}
 .unread{font-size:11px;font-weight:700;color:var(--accent)}
 .ntitle{margin:0;font-size:16px;font-weight:700;line-height:1.5}
 .nbody{margin:0;font-size:13px;color:var(--text3);line-height:1.6;white-space:pre-wrap}
@@ -283,7 +284,7 @@ function trCard(t,showNew){
 }
 function newsCard(n,big){
   var read=LS.get('read',{});
-  return '<div class="card"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
+  return '<div class="card ncard" role="button" tabindex="0" data-nid="'+esc(n.id)+'"><div style="display:flex;gap:8px;align-items:center">'+(n['重要']==='1'?'<span class="tag">重要</span>':'')+(!read[n.id]?'<span class="unread">未読</span>':'')+'<span class="muted">'+esc(md(n['日付']))+((n['担当']||n['作成者'])?'・担当 '+esc(n['担当']||n['作成者']):'')+'</span></div><p class="ntitle"'+(big?'':' style="font-size:15px"')+'>'+esc(n['タイトル'])+'</p>'+(n['内容']?'<p class="nbody">'+esc(n['内容'])+'</p>':'')+'</div>';
 }
 function evRows(list){
   if(!list.length)return'<p class="empty">予定はありません</p>';
@@ -404,6 +405,9 @@ function load(){
 }
 
 /* クリックの受け取り */
+function markRead(id){var r=LS.get('read',{});if(r[id])return;r[id]=1;LS.set('read',r);var y=window.scrollY;render();window.scrollTo(0,y)}
+document.addEventListener('click',function(e){var c=e.target.closest('.ncard');if(c&&!e.target.closest('button,a'))markRead(c.getAttribute('data-nid'))});
+document.addEventListener('keydown',function(e){var c=e.target.closest&&e.target.closest('.ncard');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();markRead(c.getAttribute('data-nid'))}});
 document.addEventListener('click',function(e){
   var t=e.target.closest('button,a');if(!t)return;
   var go=t.getAttribute('data-go');if(go){show(go);return}
