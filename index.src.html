@@ -153,7 +153,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <img class="logo-s" src="__LOGO__" alt="positive stretch">
   <div style="display:flex;flex-direction:column;gap:4px">
     <p class="date" id="home-date"></p>
-    <h1 id="home-hello">おはようございます</h1>
+    <h1 id="home-hello"></h1>
   </div>
   <div class="sec">
     <div class="row"><h2>社内のお知らせ</h2><button class="link" data-go="news">すべて見る</button></div>
@@ -295,7 +295,7 @@ function newsSorted(){return DATA.news.slice().sort(function(a,b){return (b['重
 function render(){
   var now=new Date(), h=now.getHours();
   $('home-date').textContent=(now.getMonth()+1)+'月'+now.getDate()+'日（'+'日月火水木金土'[now.getDay()]+'）';
-  $('home-hello').textContent=(h<11?'おはようございます':h<18?'こんにちは':'おつかれさまです');
+  $('home-hello').textContent=(USER&&USER.name?USER.name+' さん':'');
   var ns=newsSorted();
   $('home-news').innerHTML=ns.length?ns.slice(0,3).map(function(n,i){return newsCard(n,i===0)}).join(''):'<div class="card"><p class="empty" style="padding:0">お知らせはまだありません</p></div>';
   $('home-events').innerHTML=evRows(eventsOn(ymd(now)));
