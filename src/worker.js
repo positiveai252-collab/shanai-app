@@ -49,6 +49,20 @@ export default {
         }
         return json(await all(env));
       }
+      if (url.pathname === '/api/update') {
+        const kind = body.kind;
+        if (!KINDS[kind]) return json({ error: 'kind' }, 400);
+        const list = await load(env, kind);
+        const it = list.find(x => x.id === String(body.id));
+        if (!it) return json({ error: 'もう削除されています' }, 404);
+        const next = {};
+        for (const c of KINDS[kind]) next[c] = clean(body.item && body.item[c], c === '内容' || c === '説明' ? 2000 : c === 'URL' ? 500 : 80);
+        for (const c of NEED[kind]) if (!next[c]) return json({ error: c + 'を入れてください' }, 400);
+        if (kind === 'training' && !/^https:\/\//i.test(next.URL)) return json({ error: 'URLは https:// から' }, 400);
+        Object.assign(it, next, { 更新者: user.name, 更新日時: now() });
+        await env.DATA.put(kind, JSON.stringify(list));
+        return json(await all(env));
+      }
       if (url.pathname === '/api/delete') {
         const kind = body.kind;
         if (!KINDS[kind]) return json({ error: 'kind' }, 400);
