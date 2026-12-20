@@ -160,11 +160,11 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   <div style="display:flex;flex-direction:column;gap:8px">
     <h1 style="margin:0 0 8px"><img class="logo-l" src="__LOGO__" alt="positive stretch"></h1>
     <p style="margin:0;font-size:15px;font-weight:600">社内アプリ</p>
-    <p style="margin:0;font-size:14px;color:var(--text3);line-height:1.6">はじめに一度だけ、お名前と店舗を登録してください。次回からは自動で開きます。</p>
+    <p style="margin:0;font-size:14px;color:var(--text3);line-height:1.6">はじめに一度だけ、名字を入力して店舗を選んでください。次回からは自動で開きます。</p>
   </div>
   <div style="display:flex;flex-direction:column;gap:18px">
-    <div class="field"><label for="in-name">お名前</label><input id="in-name" type="text" placeholder="例：山田 花子" autocomplete="name" maxlength="40"></div>
-    <div class="field"><label for="in-store">店舗名</label><input id="in-store" type="text" list="store-list" placeholder="例：〇〇店" maxlength="40" autocomplete="off"><datalist id="store-list"></datalist></div>
+    <div class="field"><label for="in-name">名字</label><input id="in-name" type="text" placeholder="例：長島" autocomplete="family-name" maxlength="20"></div>
+    <div class="field"><label for="in-store">店舗</label><select id="in-store"><option value="">選んでください</option></select></div>
     <p class="err" id="login-err" hidden></p>
   </div>
   <button class="primary" id="btn-login">はじめる</button>
@@ -283,7 +283,10 @@ var LS={get:function(k,d){try{var v=localStorage.getItem('ps_'+k);return v===nul
 
 /* サーバーとのやりとり（Apps Script）。ない時は端末だけで動く見本モード */
 var ONLINE=location.protocol.indexOf('http')===0;
-function post(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'error');return d})})}
+function post(path,body){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(d){if(!r.ok){if(d.relogin&&path!=='/api/login')logout();throw new Error(d.error||'error')}return d})})}
+var STORES=['池下','名駅','栄','森地下','星が丘','四日市','堺','横浜'];
+function fillStores(){$('in-store').innerHTML='<option value="">選んでください</option>'+STORES.map(function(s){return '<option value="'+esc(s)+'">'+esc(s)+'</option>'}).join('')}
+function logout(){USER=null;LS.set('user',null);if(typeof show==='function'){show('login')}}
 var API=ONLINE?{
   call:function(fn,args){
     if(fn==='getData')return fetch('/api/data',{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error();return r.json()});
@@ -610,9 +613,14 @@ $('dlg-yes').onclick=function(){
   (DEL_KIND==='files'?post('/api/file/delete',{id:id,user:USER}).then(function(l){FILES=l;renderFiles();toast('削除しました')}):API.call('deleteItem',[DEL_KIND||ADDK,id]).then(function(d){setData(d);render();toast('削除しました')})).catch(function(){toast('削除できませんでした')}).then(function(){b.disabled=false;closeDlg()});
 };
 $('btn-login').onclick=function(){
-  var n=$('in-name').value.trim(), s=$('in-store').value.trim();
-  if(!n||!s){$('login-err').textContent='お名前と店舗を入れてください';$('login-err').hidden=false;return}
-  USER={name:n,store:s};LS.set('user',USER);API.call('login',[USER]).catch(function(){});render();show('home');
+  var n=$('in-name').value.trim(), st=$('in-store').value, err=$('login-err'), btn=$('btn-login');
+  if(!n||!st){err.textContent='名字を入力して、店舗を選んでください';err.hidden=false;return}
+  err.hidden=true;
+  if(!ONLINE){USER={name:n,store:st};LS.set('user',USER);render();show('home');return}
+  btn.disabled=true;
+  post('/api/login',{user:{name:n,store:st}}).then(function(d){USER={name:d.name||n,store:st};LS.set('user',USER);render();show('home')})
+  .catch(function(e){err.textContent=e&&e.message&&e.message!=='error'?e.message+'。名字と店舗をもう一度確かめてください':'通信できませんでした。もう一度お試しください';err.hidden=false})
+  .then(function(){btn.disabled=false});
 };
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&USER)load().then(render)});
 // 開いている間は1分ごとに最新を取りに行く（追加・編集の画面では止める）
@@ -621,9 +629,12 @@ setInterval(function(){if(!document.hidden&&USER&&CUR!=='add'&&!$('sheet').class
 /* 起動 */
 if(ONLINE&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
 USER=LS.get('user',null);
+fillStores();
+if(ONLINE)fetch('/api/stores').then(function(r){return r.json()}).then(function(a){if(Array.isArray(a)&&a.length){STORES=a;fillStores()}}).catch(function(){});
+// 前の登録方法（フルネーム・自由入力の店舗）の人は、名字と店舗で入り直してもらう
+if(ONLINE&&USER)post('/api/login',{user:USER}).then(function(d){if(d.name&&d.name!==USER.name){USER.name=d.name;LS.set('user',USER);render()}}).catch(function(e){if(e&&/組み合わせ/.test(e.message)){logout()}});
 var c=LS.get('cache',null);if(c)DATA=c;
 load().then(function(){
-  $('store-list').innerHTML=DATA.stores.map(function(s){return '<option value="'+esc(s)+'">'}).join('');
   render();$('loading').hidden=true;$('loading').style.display='none';
   show(USER?'home':'login');
 });

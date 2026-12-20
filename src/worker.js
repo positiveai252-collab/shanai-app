@@ -1,3 +1,4 @@
+import { STAFF, checkStaff } from './staff.js';
 // positive stretch 社内アプリ サーバー側（お知らせ・予定・研修・受講記録を KV に保存）
 const KINDS = {
   news:     ['日付', 'タイトル', '内容', '重要', '共有', '担当', '写真'],
@@ -68,6 +69,7 @@ export default {
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     try {
       if (req.method === 'GET' && url.pathname === '/api/data') return json(await all(env));
+      if (req.method === 'GET' && url.pathname === '/api/stores') return json(Object.keys(STAFF));
       if (req.method === 'GET' && url.pathname === '/api/files') return json(await sweepFiles(env));
       // データを受け取る（10MB弱ずつ。アプリ側でつなげて保存）
       if (req.method === 'GET' && url.pathname === '/api/file/part') {
@@ -111,6 +113,10 @@ export default {
       const body = await req.json().catch(() => ({}));
       const user = { name: clean(body.user && body.user.name, 40), store: clean(body.user && body.user.store, 40) };
       if (!user.name) return json({ error: 'ログインしてください' }, 401);
+      // 名字と店舗の組み合わせが登録どおりの人だけ（シフト表の名前に直して記録）
+      const staff = checkStaff(user.name, user.store);
+      if (!staff) return json({ error: '名字と店舗の組み合わせが見つかりません', relogin: true }, 401);
+      user.name = staff;
 
       if (url.pathname === '/api/add') {
         const kind = body.kind;
@@ -221,7 +227,7 @@ export default {
           const stores = await load(env, 'stores');
           if (!stores.includes(user.store)) { stores.push(user.store); await env.DATA.put('stores', JSON.stringify(stores.slice(-100))); }
         }
-        return json({ ok: true });
+        return json({ ok: true, name: user.name, store: user.store });
       }
       if (url.pathname === '/api/log') {
         const log = await load(env, 'log');
