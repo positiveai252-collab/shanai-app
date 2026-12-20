@@ -144,7 +144,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
 .player .frame.doc{aspect-ratio:auto;flex:1}
 .player .info{padding:16px 20px;display:flex;flex-direction:column;gap:8px}
 .player .info h2{font-size:20px}
-.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(28,28,30,.9);color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;z-index:30;display:none}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(28,28,30,.9);color:#fff;font-size:14px;padding:10px 16px;border-radius:999px;z-index:40;display:none}
 .toast.on{display:block}
 .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--text2);font-size:14px;background:var(--bg);z-index:40}
 @media (prefers-reduced-motion:no-preference){.screen.on{animation:fade .18s ease-out}}
@@ -270,7 +270,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
 <div class="toast" id="toast" role="status"></div>
 </div>
 
-<div class="viewer" id="viewer"><img id="viewer-img" alt="添付写真"><button id="viewer-close">閉じる</button></div>
+<div class="viewer" id="viewer"><img id="viewer-img" alt="添付写真"><button id="viewer-save" style="right:auto;left:16px">保存</button><button id="viewer-close">閉じる</button></div>
 <script>
 (function(){
 'use strict';
@@ -464,8 +464,16 @@ function shrink(file){return new Promise(function(ok,ng){var u=URL.createObjectU
 $('ph-input').addEventListener('change',function(e){var fs=Array.prototype.slice.call(e.target.files||[]).slice(0,6-PHOTOS.length);e.target.value='';
   fs.reduce(function(pr,f){return pr.then(function(){return shrink(f).then(function(d){PHOTOS.push({data:d});renderPhotos()})})},Promise.resolve()).catch(function(err){toast(err.message)})});
 function uploadPhotos(){return PHOTOS.reduce(function(pr,p){return pr.then(function(ids){if(p.id)return ids.concat(p.id);return API.call('uploadImg',[p.data]).then(function(id){p.id=id;delete p.data;return ids.concat(id)})})},Promise.resolve([]))}
-function openViewer(id){$('viewer-img').src=imgSrc(id);$('viewer').classList.add('on')}
-$('viewer').addEventListener('click',function(){$('viewer').classList.remove('on');$('viewer-img').removeAttribute('src')});
+var IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var VIMG=null;
+function openViewer(id){var src=imgSrc(id);$('viewer-img').src=src;$('viewer').classList.add('on');VIMG={id:id,blob:null};
+  fetch(src).then(function(r){return r.blob()}).then(function(b){if(VIMG&&VIMG.id===id)VIMG.blob=b}).catch(function(){})}
+$('viewer').addEventListener('click',function(e){if(e.target.id==='viewer-save')return;$('viewer').classList.remove('on');$('viewer-img').removeAttribute('src');VIMG=null});
+$('viewer-save').addEventListener('click',function(e){e.stopPropagation();if(!VIMG)return;var v=VIMG;
+  function go(b){var name='photo-'+String(v.id).replace(/[^\w-]/g,'').slice(-12)+'.jpg',file=new File([b],name,{type:b.type||'image/jpeg'});
+    if(IOS&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file]}).catch(function(err){if(err&&err.name!=='AbortError')saveBlob(file,name)})}
+    else{saveBlob(file,name);toast('保存しました（ダウンロード）')}}
+  if(v.blob)go(v.blob);else fetch(imgSrc(v.id)).then(function(r){return r.blob()}).then(go).catch(function(){toast('保存できませんでした')})});
 
 /* データ共有（5日で自動削除） */
 var FILES=[], UP=null, PART=500000, PICK=null, DL={}; // DL[id]={pct, blob}
@@ -499,8 +507,8 @@ function getFile(id){
   function fail(m){delete DL[id];renderFiles();toast(m)}
   function finish(){
     var file=new File(bufs,f.name,{type:f.type||'application/octet-stream'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){DL[id]={pct:100,blob:file};renderFiles();toast('受け取りました。「保存する」で写真などに保存できます')}
-    else{saveBlob(file,f.name);delete DL[id];markGot(f);renderFiles();toast('保存しました')}
+    if(IOS&&navigator.canShare&&navigator.canShare({files:[file]})){DL[id]={pct:100,blob:file};renderFiles();toast('受け取りました。「保存する」で写真などに保存できます')}
+    else{saveBlob(file,f.name);delete DL[id];markGot(f);renderFiles();toast('保存しました（ダウンロード）')}
   }
   var inflight={},nextN=1,failed=false;
   function getPart(k,tries){
