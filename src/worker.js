@@ -206,6 +206,7 @@ export default {
         if (!it) return json({ error: 'もう削除されています' }, 404);
         const next = {};
         for (const c of KINDS[kind]) next[c] = c === '写真' ? cleanPhotos(body.item && body.item[c]) : clean(body.item && body.item[c], c === '内容' || c === '説明' ? 2000 : c === 'URL' ? 500 : 80);
+        if (kind === 'training' && !next['追加日']) next['追加日'] = it['追加日'] || '';
         for (const c of NEED[kind]) if (!next[c]) return json({ error: c + 'を入れてください' }, 400);
         if (kind === 'training' && !/^https:\/\//i.test(next.URL)) return json({ error: 'URLは https:// から' }, 400);
         if (kind === 'news') { const keep = new Set(next['写真'].split(',')); await Promise.all(String(it['写真'] || '').split(',').filter(x => IMG_ID.test(x) && !keep.has(x)).map(x => env.DATA.delete('img:' + x))); }
