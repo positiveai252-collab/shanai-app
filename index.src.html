@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -261,7 +262,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
 
 <div class="player" id="player">
   <div class="top"><button class="back" id="pl-back">‹ もどる</button></div>
-  <iframe class="frame" id="pl-frame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="研修"></iframe>
+  <iframe class="frame" id="pl-frame" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="研修"></iframe>
   <div class="info"><p class="muted" id="pl-meta"></p><h2 id="pl-title"></h2><p class="nbody" id="pl-desc"></p><a class="link" id="pl-open" target="_blank" rel="noopener">別の画面で開く</a></div>
 </div>
 
@@ -437,7 +438,7 @@ function closeDlg(){$('ov').classList.remove('on');pendingDel=null;DEL_KIND=null
 function openTraining(id){
   var t=DATA.training.filter(function(x){return x.id===id})[0];if(!t)return;
   var y=ytId(t.URL), g=driveId(t.URL), src='';
-  if(y)src='https://www.youtube-nocookie.com/embed/'+y+'?rel=0&playsinline=1';
+  if(y)src='https://www.youtube.com/embed/'+y+'?rel=0&playsinline=1&origin='+encodeURIComponent(location.origin);
   else if(g)src='https://drive.google.com/file/d/'+g+'/preview';
   var fr=$('pl-frame');fr.classList.toggle('doc',!y);
   fr.src=src||'about:blank';fr.hidden=!src;
