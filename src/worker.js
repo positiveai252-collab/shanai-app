@@ -15,7 +15,7 @@ const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b
 
 // データ共有（D1 を5つ使う。カード不要の無料枠：1つ500MB・合計5GB）
 // 1.9MBずつ送ってもらい、そのまま1行として保存（無料プランのCPU時間に収めるため）。5日で自動削除（毎時の掃除＋一覧を開いたとき）
-const FILE_DAYS = 5, ROW = 1900000, ROWS_PER_CHUNK = 1, CHUNK = ROW * ROWS_PER_CHUNK;
+const FILE_DAYS = 5, ROW = 500000, ROWS_PER_CHUNK = 1, CHUNK = ROW * ROWS_PER_CHUNK;
 const DBS = ['F1', 'F2', 'F3', 'F4', 'F5'], DB_CAP = 420 * 1024 * 1024;
 const FILE_MAX = 1024 ** 3, FILE_TOTAL = 2 * 1024 ** 3, FILE_ID = /^[a-f0-9]{16}$/;
 const chunkCount = size => Math.max(1, Math.ceil(size / CHUNK));
