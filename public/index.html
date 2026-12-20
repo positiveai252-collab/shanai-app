@@ -468,6 +468,7 @@ $('viewer').addEventListener('click',function(){$('viewer').classList.remove('on
 var FILES=[], UP=null, PART=50*1024*1024, PICK=null, DL={}; // DL[id]={pct, blob}
 function fsize(b){return b>=1073741824?(b/1073741824).toFixed(1)+'GB':b>=1048576?Math.round(b/1048576)+'MB':Math.max(1,Math.round(b/1024))+'KB'}
 function fileUrl(f,dl){return location.origin+'/api/file/'+f.id+'/'+encodeURIComponent(f.name)+(dl?'?dl=1':'')}
+function postedAt(t){var m=/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(t||'');return m?(+m[2])+'/'+(+m[3])+' '+m[4]:''}
 function leftText(f){var h=Math.max(0,(f.exp-Date.now())/36e5);return h>=24?'あと'+Math.ceil(h/24)+'日':'あと'+Math.max(1,Math.ceil(h))+'時間'}
 function gotIt(f){var g=LS.get('got',{});return !!g[f.id]||(USER&&(f['受取']||[]).indexOf(USER.name)>=0)}
 var IC_VID='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><polygon points="10,9 15,12 10,15"/></svg>',
@@ -478,7 +479,7 @@ function renderFiles(){
   el.innerHTML=FILES.length?FILES.map(function(f){
     var t=f.type||'',ic=/^video\//.test(t)?IC_VID:/^image\//.test(t)?IC_IMG:IC_DOC,d=DL[f.id],got=gotIt(f),n=(f['受取']||[]).length;
     var btn=d&&d.blob?'<button class="go" data-fsave="'+esc(f.id)+'">保存する</button>':d?'<button disabled>'+d.pct+'%</button>':got?'<button class="got" data-fget="'+esc(f.id)+'">済み</button>':'<button data-fget="'+esc(f.id)+'">受け取る</button>';
-    return '<div class="frow" data-fid="'+esc(f.id)+'"><span class="fi">'+ic+'</span><div class="b"><span class="nm">'+esc(f.name)+'</span><span class="muted">'+esc(fsize(f.size)+'・投稿者 '+(f['投稿者']||f['送信者']||'')+'・'+leftText(f))+(n?'・受取'+n+'人':'')+'</span></div><div class="acts">'+btn+'</div>'+(f['メモ']?'<div class="memo">'+esc(f['メモ'])+'</div>':'')+(d&&!d.blob?'<div class="meter fm"><i style="width:'+d.pct+'%"></i></div>':'')+'</div>'
+    return '<div class="frow" data-fid="'+esc(f.id)+'"><span class="fi">'+ic+'</span><div class="b"><span class="nm">'+esc(f.name)+'</span><span class="muted">'+esc(postedAt(f['日時'])+'・投稿者 '+(f['投稿者']||f['送信者']||'')+'・'+fsize(f.size)+'・'+leftText(f))+(n?'・受取'+n+'人':'')+'</span></div><div class="acts">'+btn+'</div>'+(f['メモ']?'<div class="memo">'+esc(f['メモ'])+'</div>':'')+(d&&!d.blob?'<div class="meter fm"><i style="width:'+d.pct+'%"></i></div>':'')+'</div>'
   }).join(''):'<p class="empty">まだデータはありません</p>';
 }
 function loadFiles(){if(!ONLINE){renderFiles();return}fetch('/api/files',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(Array.isArray(d)){FILES=d;renderFiles()}}).catch(function(){})}
