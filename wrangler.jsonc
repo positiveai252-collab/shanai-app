@@ -6,8 +6,14 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   // id を書かないと、最初の deploy で KV が自動で作られる
   "kv_namespaces": [{ "binding": "DATA" }],
-  // 動画・ファイル共有の保存場所（R2）。bucket は最初の deploy で自動作成
-  "r2_buckets": [{ "binding": "FILES", "bucket_name": "shanai-files" }],
+  // データ共有の保存場所（D1を5つ。database_id を書かないと最初の deploy で自動で作られる）
+  "d1_databases": [
+    { "binding": "F1", "database_name": "shanai-files-1" },
+    { "binding": "F2", "database_name": "shanai-files-2" },
+    { "binding": "F3", "database_name": "shanai-files-3" },
+    { "binding": "F4", "database_name": "shanai-files-4" },
+    { "binding": "F5", "database_name": "shanai-files-5" }
+  ],
   // 期限切れファイルの削除（1時間ごと）
   "triggers": { "crons": ["0 * * * *"] }
 }

@@ -227,7 +227,7 @@ nav .badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:
   </div>
   <div class="upbox" id="up-box" hidden><div style="display:flex;justify-content:space-between;gap:8px"><span class="nm" id="up-name" style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><span class="muted" id="up-pct"></span></div><div class="meter"><i id="up-bar"></i></div><button class="link" id="up-cancel" style="align-self:flex-end">中止</button></div>
   <div class="sec" id="file-list" style="gap:8px"></div>
-  <p class="note"><span class="ic">!</span><span>※有効期限は5日間です。期限が過ぎると自動で消えます（1つ2GBまで）。長押しで削除できます。</span></p>
+  <p class="note"><span class="ic">!</span><span>※有効期限は5日間です。期限が過ぎると自動で消えます（1回の送信は1GBまで・全体で2GBまで）。長押しで削除できます。</span></p>
 </section>
 
 <!-- お知らせ -->
@@ -465,7 +465,7 @@ function openViewer(id){$('viewer-img').src=imgSrc(id);$('viewer').classList.add
 $('viewer').addEventListener('click',function(){$('viewer').classList.remove('on');$('viewer-img').removeAttribute('src')});
 
 /* データ共有（5日で自動削除） */
-var FILES=[], UP=null, PART=50*1024*1024, PICK=null, DL={}; // DL[id]={pct, blob}
+var FILES=[], UP=null, PART=9500000, PICK=null, DL={}; // DL[id]={pct, blob}
 function fsize(b){return b>=1073741824?(b/1073741824).toFixed(1)+'GB':b>=1048576?Math.round(b/1048576)+'MB':Math.max(1,Math.round(b/1024))+'KB'}
 function fileUrl(f,dl){return location.origin+'/api/file/'+f.id+'/'+encodeURIComponent(f.name)+(dl?'?dl=1':'')}
 function postedAt(t){var m=/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(t||'');return m?(+m[2])+'/'+(+m[3])+' '+m[4]:''}
@@ -492,21 +492,28 @@ function markGot(f){var g=LS.get('got',{});g[f.id]=1;LS.set('got',g);if(ONLINE)p
 function getFile(id){
   var f=FILES.filter(function(x){return x.id===id})[0];if(!f||DL[id])return;
   DL[id]={pct:0};renderFiles();
-  var x=new XMLHttpRequest();x.open('GET',fileUrl(f,true));x.responseType='blob';
-  x.onprogress=function(e){var p=Math.floor(e.loaded/(e.total||f.size)*100);if(p!==DL[id].pct){DL[id].pct=Math.min(99,p);renderFiles()}};
-  x.onload=function(){if(x.status!==200){delete DL[id];renderFiles();toast('受け取れませんでした（期限切れかもしれません）');return}
-    var file=new File([x.response],f.name,{type:f.type||x.response.type});
+  var total=Math.max(1,Math.ceil(f.size/PART)),bufs=[],done=0,n=1;
+  function fail(m){delete DL[id];renderFiles();toast(m)}
+  function finish(){
+    var file=new File(bufs,f.name,{type:f.type||'application/octet-stream'});
     if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){DL[id]={pct:100,blob:file};renderFiles();toast('受け取りました。「保存する」で写真などに保存できます')}
-    else{saveBlob(file,f.name);delete DL[id];markGot(f);renderFiles();toast('保存しました')}};
-  x.onerror=function(){delete DL[id];renderFiles();toast('通信が切れました')};
-  x.send();
+    else{saveBlob(file,f.name);delete DL[id];markGot(f);renderFiles();toast('保存しました')}
+  }
+  function next(){
+    if(n>total){if(done!==f.size)return fail('受け取れませんでした');return finish()}
+    var x=new XMLHttpRequest();x.open('GET','/api/file/part?id='+f.id+'&n='+n);x.responseType='arraybuffer';
+    x.onprogress=function(e){var p=Math.min(99,Math.floor((done+e.loaded)/f.size*100));if(p!==DL[id].pct){DL[id].pct=p;renderFiles()}};
+    x.onload=function(){if(x.status!==200)return fail('受け取れませんでした（期限切れかもしれません）');bufs.push(x.response);done+=x.response.byteLength;n++;next()};
+    x.onerror=function(){fail('通信が切れました')};x.send();
+  }
+  next();
 }
 function saveBlob(blob,name){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
 function saveFile(id){var d=DL[id],f=FILES.filter(function(x){return x.id===id})[0];if(!d||!d.blob||!f)return;
   navigator.share({files:[d.blob],title:f.name}).then(function(){delete DL[id];markGot(f);renderFiles()}).catch(function(e){if(e&&e.name==='AbortError')return;saveBlob(d.blob,f.name);delete DL[id];markGot(f);renderFiles()})}
 function setUp(pct){$('up-bar').style.width=pct+'%';$('up-pct').textContent=pct+'%'}
 function pickFile(file){
-  if(file.size>2*1024*1024*1024){toast('1つ2GBまでです');return}
+  if(file.size>1024*1024*1024){toast('1回の送信は1GBまでです');return}
   if(UP){toast('送信中です。終わるまでお待ちください');return}
   PICK=file;$('upf-name').textContent=file.name+'（'+fsize(file.size)+'）';$('upf-poster').value=USER?USER.name:'';$('upf-memo').value='';$('up-form').hidden=false;
 }
@@ -517,13 +524,13 @@ function sendFile(file,poster,memo){
   UP={file:file,stop:false};$('up-box').hidden=false;$('up-name').textContent=file.name;setUp(0);
   var parts=[],total=Math.ceil(file.size/PART)||1;
   post('/api/file/start',{name:file.name,size:file.size,type:file.type,user:USER}).then(function(st){
-    UP.id=st.id;UP.up=st.up;
+    UP.id=st.id;UP.up=st.up;if(st.chunk)PART=st.chunk;total=Math.ceil(file.size/PART)||1;
     var i=0;
     function next(){
       if(UP.stop)throw new Error('中止しました');
       if(i>=total)return Promise.resolve();
       var n=i+1,blob=file.slice(i*PART,Math.min(file.size,(i+1)*PART));
-      return new Promise(function(ok,ng){var x=new XMLHttpRequest();UP.xhr=x;x.open('PUT','/api/file/part?id='+st.id+'&up='+encodeURIComponent(st.up)+'&n='+n);
+      return new Promise(function(ok,ng){var x=new XMLHttpRequest();UP.xhr=x;x.open('PUT','/api/file/part?id='+st.id+'&n='+n);
         x.upload.onprogress=function(e){setUp(Math.min(99,Math.floor((i*PART+e.loaded)/file.size*100)))};
         x.onload=function(){try{var d=JSON.parse(x.responseText);if(x.status!==200)return ng(new Error(d.error||'送れませんでした'));parts.push(d);ok()}catch(e){ng(new Error('送れませんでした'))}};
         x.onerror=function(){ng(new Error('通信が切れました'))};x.onabort=function(){ng(new Error('中止しました'))};x.send(blob)}).then(function(){i++;return next()});
