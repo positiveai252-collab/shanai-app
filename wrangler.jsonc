@@ -5,5 +5,9 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   // id を書かないと、最初の deploy で KV が自動で作られる
-  "kv_namespaces": [{ "binding": "DATA" }]
+  "kv_namespaces": [{ "binding": "DATA" }],
+  // 動画・ファイル共有の保存場所（R2）。bucket は最初の deploy で自動作成
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "shanai-files" }],
+  // 期限切れファイルの削除（1時間ごと）
+  "triggers": { "crons": ["0 * * * *"] }
 }
