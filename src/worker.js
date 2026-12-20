@@ -93,9 +93,8 @@ export default {
         const buf = new Uint8Array(await req.arrayBuffer());
         if (buf.length !== want) return json({ error: '送ったデータの大きさが違います' }, 400);
         const d = await db(env, planOf(pend)[n - 1]);
-        const st = [d.prepare('DELETE FROM c WHERE file = ? AND n = ?').bind(id, n)];
-        for (let i = 0; i * ROW < buf.length; i++) st.push(d.prepare('INSERT INTO c (file, n, i, data) VALUES (?, ?, ?, ?)').bind(id, n, i, buf.subarray(i * ROW, Math.min(buf.length, (i + 1) * ROW))));
-        await d.batch(st);
+        await d.prepare('DELETE FROM c WHERE file = ? AND n = ?').bind(id, n).run();
+        for (let i = 0; i * ROW < buf.length; i++) await d.prepare('INSERT INTO c (file, n, i, data) VALUES (?, ?, ?, ?)').bind(id, n, i, buf.slice(i * ROW, Math.min(buf.length, (i + 1) * ROW))).run();
         return json({ n });
       }
       if (req.method === 'GET' && url.pathname.startsWith('/api/img/')) {
@@ -232,7 +231,7 @@ export default {
       }
       return json({ error: 'not found' }, 404);
     } catch (e) {
-      return json({ error: 'server' }, 500);
+      return json({ error: 'server', detail: String(e && e.message || e).slice(0, 200) }, 500);
     }
   },
   // 1時間ごとに期限切れのファイルを消す
