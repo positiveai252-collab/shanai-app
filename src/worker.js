@@ -13,8 +13,8 @@ const IMG_ID = /^[a-f0-9]{12}$/, MAX_IMG_BYTES = 2.5 * 1024 * 1024, MAX_PHOTOS =
 const cleanPhotos = v => String(v || '').split(',').map(x => x.trim()).filter(x => IMG_ID.test(x)).slice(0, MAX_PHOTOS).join(',');
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 
-// ファイル共有（R2）：3日で自動削除、合計8GB・1本2GBまで（無料枠10GBに収める）
-const FILE_DAYS = 3, FILE_MAX = 2 * 1024 ** 3, FILE_TOTAL = 8 * 1024 ** 3, FILE_ID = /^[a-f0-9]{16}$/;
+// データ共有（R2）：5日で自動削除、合計8GB・1本2GBまで（無料枠10GBに収める）
+const FILE_DAYS = 5, FILE_MAX = 2 * 1024 ** 3, FILE_TOTAL = 8 * 1024 ** 3, FILE_ID = /^[a-f0-9]{16}$/;
 async function sweepFiles(env) {
   const list = await load(env, 'files');
   const t = Date.now();
@@ -110,7 +110,7 @@ export default {
         if (size > FILE_MAX) return json({ error: '1つ2GBまでです' }, 400);
         const files = await sweepFiles(env);
         const used = files.reduce((a, f) => a + f.size, 0);
-        if (used + size > FILE_TOTAL) return json({ error: '保存容量がいっぱいです。古いファイルが消えるまでお待ちください（3日で自動削除）' }, 400);
+        if (used + size > FILE_TOTAL) return json({ error: '保存容量がいっぱいです。古いファイルが消えるまでお待ちください（5日で自動削除）' }, 400);
         const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
         const type = /^[\w.+-]+\/[\w.+-]+$/.test(String(body.type || '')) ? body.type : 'application/octet-stream';
         const mp = await env.FILES.createMultipartUpload(id, { httpMetadata: { contentType: type }, customMetadata: { name: encodeURIComponent(name) } });
@@ -122,7 +122,7 @@ export default {
         const mp = env.FILES.resumeMultipartUpload(id, up);
         const obj = await mp.complete(body.parts.map(p => ({ partNumber: Number(p.n), etag: String(p.etag) })));
         const files = await sweepFiles(env);
-        files.unshift({ id, name: clean(body.name, 120) || 'file', size: obj.size, type: obj.httpMetadata && obj.httpMetadata.contentType || '', 送信者: user.name, 店舗: user.store, 日時: now(), exp: Date.now() + FILE_DAYS * 864e5, メモ: clean(body.memo, 200) });
+        files.unshift({ id, name: clean(body.name, 120) || 'file', size: obj.size, type: obj.httpMetadata && obj.httpMetadata.contentType || '', 投稿者: clean(body.poster, 40) || user.name, 店舗: user.store, 日時: now(), exp: Date.now() + FILE_DAYS * 864e5, メモ: clean(body.memo, 300), 受取: [] });
         await env.DATA.put('files', JSON.stringify(files));
         return json(files);
       }
@@ -130,6 +130,12 @@ export default {
         const id = String(body.id || ''), up = String(body.up || '');
         if (FILE_ID.test(id) && up) await env.FILES.resumeMultipartUpload(id, up).abort().catch(() => {});
         return json({ ok: true });
+      }
+      if (url.pathname === '/api/file/got') {
+        const files = await load(env, 'files');
+        const f = files.find(x => x.id === String(body.id || ''));
+        if (f) { f.受取 = f.受取 || []; if (!f.受取.includes(user.name)) { f.受取.push(user.name); f.受取 = f.受取.slice(-200); await env.DATA.put('files', JSON.stringify(files)); } }
+        return json(files);
       }
       if (url.pathname === '/api/file/delete') {
         const id = String(body.id || '');
