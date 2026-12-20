@@ -478,7 +478,7 @@ function renderFiles(){
   el.innerHTML=FILES.length?FILES.map(function(f){
     var t=f.type||'',ic=/^video\//.test(t)?IC_VID:/^image\//.test(t)?IC_IMG:IC_DOC,d=DL[f.id],got=gotIt(f),n=(f['受取']||[]).length;
     var btn=d&&d.blob?'<button class="go" data-fsave="'+esc(f.id)+'">保存する</button>':d?'<button disabled>'+d.pct+'%</button>':got?'<button class="got" data-fget="'+esc(f.id)+'">済み</button>':'<button data-fget="'+esc(f.id)+'">受け取る</button>';
-    return '<div class="frow" data-fid="'+esc(f.id)+'"><span class="fi">'+ic+'</span><div class="b"><span class="nm">'+esc(f.name)+'</span><span class="muted">'+esc(fsize(f.size)+'・投稿者 '+(f['投稿者']||f['送信者']||'')+'・'+leftText(f))+(n?'・受取'+n+'人':'')+'</span></div><div class="acts">'+btn+'<button data-fshare="'+esc(f.id)+'">共有</button></div>'+(f['メモ']?'<div class="memo">'+esc(f['メモ'])+'</div>':'')+(d&&!d.blob?'<div class="meter fm"><i style="width:'+d.pct+'%"></i></div>':'')+'</div>'
+    return '<div class="frow" data-fid="'+esc(f.id)+'"><span class="fi">'+ic+'</span><div class="b"><span class="nm">'+esc(f.name)+'</span><span class="muted">'+esc(fsize(f.size)+'・投稿者 '+(f['投稿者']||f['送信者']||'')+'・'+leftText(f))+(n?'・受取'+n+'人':'')+'</span></div><div class="acts">'+btn+'</div>'+(f['メモ']?'<div class="memo">'+esc(f['メモ'])+'</div>':'')+(d&&!d.blob?'<div class="meter fm"><i style="width:'+d.pct+'%"></i></div>':'')+'</div>'
   }).join(''):'<p class="empty">まだデータはありません</p>';
 }
 function loadFiles(){if(!ONLINE){renderFiles();return}fetch('/api/files',{cache:'no-store'}).then(function(r){return r.json()}).then(function(d){if(Array.isArray(d)){FILES=d;renderFiles()}}).catch(function(){})}
