@@ -93,9 +93,8 @@ export default {
         const ab = await req.arrayBuffer();
         if (ab.byteLength !== want) return json({ error: '送ったデータの大きさが違います' }, 400);
         const d = await db(env, planOf(pend)[n - 1]);
-        await d.prepare('DELETE FROM c WHERE file = ? AND n = ?').bind(id, n).run();
         // 無料プランはCPU時間が短いので、1回の送信＝1行（コピーせずそのまま保存）
-        await d.prepare('INSERT INTO c (file, n, i, data) VALUES (?, ?, 0, ?)').bind(id, n, ab).run();
+        await d.prepare('INSERT OR REPLACE INTO c (file, n, i, data) VALUES (?, ?, 0, ?)').bind(id, n, ab).run();
         return json({ n });
       }
       if (req.method === 'GET' && url.pathname.startsWith('/api/img/')) {

@@ -465,7 +465,7 @@ function openViewer(id){$('viewer-img').src=imgSrc(id);$('viewer').classList.add
 $('viewer').addEventListener('click',function(){$('viewer').classList.remove('on');$('viewer-img').removeAttribute('src')});
 
 /* データ共有（5日で自動削除） */
-var FILES=[], UP=null, PART=9500000, PICK=null, DL={}; // DL[id]={pct, blob}
+var FILES=[], UP=null, PART=500000, PICK=null, DL={}; // DL[id]={pct, blob}
 function fsize(b){return b>=1073741824?(b/1073741824).toFixed(1)+'GB':b>=1048576?Math.round(b/1048576)+'MB':Math.max(1,Math.round(b/1024))+'KB'}
 function fileUrl(f,dl){return location.origin+'/api/file/'+f.id+'/'+encodeURIComponent(f.name)+(dl?'?dl=1':'')}
 function postedAt(t){var m=/^(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d)/.exec(t||'');return m?(+m[2])+'/'+(+m[3])+' '+m[4]:''}
@@ -492,21 +492,23 @@ function markGot(f){var g=LS.get('got',{});g[f.id]=1;LS.set('got',g);if(ONLINE)p
 function getFile(id){
   var f=FILES.filter(function(x){return x.id===id})[0];if(!f||DL[id])return;
   DL[id]={pct:0};renderFiles();
-  var total=Math.max(1,Math.ceil(f.size/PART)),bufs=[],done=0,n=1;
+  var total=Math.max(1,Math.ceil(f.size/PART)),bufs=[],done=0;
   function fail(m){delete DL[id];renderFiles();toast(m)}
   function finish(){
     var file=new File(bufs,f.name,{type:f.type||'application/octet-stream'});
     if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){DL[id]={pct:100,blob:file};renderFiles();toast('受け取りました。「保存する」で写真などに保存できます')}
     else{saveBlob(file,f.name);delete DL[id];markGot(f);renderFiles();toast('保存しました')}
   }
-  function next(){
-    if(n>total){if(done!==f.size)return fail('受け取れませんでした');return finish()}
-    var x=new XMLHttpRequest();x.open('GET','/api/file/part?id='+f.id+'&n='+n);x.responseType='arraybuffer';
-    x.onprogress=function(e){var p=Math.min(99,Math.floor((done+e.loaded)/f.size*100));if(p!==DL[id].pct){DL[id].pct=p;renderFiles()}};
-    x.onload=function(){if(x.status!==200)return fail('受け取れませんでした（期限切れかもしれません）');bufs.push(x.response);done+=x.response.byteLength;n++;next()};
-    x.onerror=function(){fail('通信が切れました')};x.send();
+  var inflight={},nextN=1,failed=false;
+  function getPart(k,tries){
+    return new Promise(function(ok,ng){var x=new XMLHttpRequest();x.open('GET','/api/file/part?id='+f.id+'&n='+k);x.responseType='arraybuffer';
+      x.onprogress=function(e){inflight[k]=e.loaded;var cur=done;for(var q in inflight)cur+=inflight[q];var p=Math.min(99,Math.floor(cur/f.size*100));if(DL[id]&&p!==DL[id].pct){DL[id].pct=p;renderFiles()}};
+      x.onload=function(){delete inflight[k];if(x.status===200){bufs[k-1]=x.response;done+=x.response.byteLength;ok()}else ng(x.status===404?new Error('期限切れか削除済みです'):new Error('retry'))};
+      x.onerror=function(){delete inflight[k];ng(new Error('retry'))};x.send()})
+    .catch(function(e){if(e.message==='retry'&&tries<6)return new Promise(function(r){setTimeout(r,400*(tries+1))}).then(function(){return getPart(k,tries+1)});throw e.message==='retry'?new Error('受け取れませんでした。通信を確認してもう一度お試しください'):e});
   }
-  next();
+  function worker(){if(nextN>total)return Promise.resolve();var k=nextN++;return getPart(k,0).then(worker)}
+  Promise.all([worker(),worker(),worker(),worker()]).then(function(){if(done!==f.size)throw new Error('受け取れませんでした');finish()}).catch(function(e){fail(e.message)});
 }
 function saveBlob(blob,name){var u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},60000)}
 function saveFile(id){var d=DL[id],f=FILES.filter(function(x){return x.id===id})[0];if(!d||!d.blob||!f)return;
@@ -525,23 +527,25 @@ function sendFile(file,poster,memo){
   var parts=[],total=Math.ceil(file.size/PART)||1;
   post('/api/file/start',{name:file.name,size:file.size,type:file.type,user:USER}).then(function(st){
     UP.id=st.id;UP.up=st.up;if(st.chunk)PART=st.chunk;total=Math.ceil(file.size/PART)||1;
-    var i=0;
-    function next(){
-      if(UP.stop)throw new Error('中止しました');
-      if(i>=total)return Promise.resolve();
-      var n=i+1,blob=file.slice(i*PART,Math.min(file.size,(i+1)*PART));
-      return new Promise(function(ok,ng){var x=new XMLHttpRequest();UP.xhr=x;x.open('PUT','/api/file/part?id='+st.id+'&n='+n);
-        x.upload.onprogress=function(e){setUp(Math.min(99,Math.floor((i*PART+e.loaded)/file.size*100)))};
-        x.onload=function(){try{var d=JSON.parse(x.responseText);if(x.status!==200)return ng(new Error(d.error||'送れませんでした'));parts.push(d);ok()}catch(e){ng(new Error('送れませんでした'))}};
-        x.onerror=function(){ng(new Error('通信が切れました'))};x.onabort=function(){ng(new Error('中止しました'))};x.send(blob)}).then(function(){i++;return next()});
+    var sent=0,inflight={},nextN=1;
+    function putPart(n,tries){
+      if(UP.stop)return Promise.reject(new Error('中止しました'));
+      var blob=file.slice((n-1)*PART,Math.min(file.size,n*PART));
+      return new Promise(function(ok,ng){var x=new XMLHttpRequest();(UP.xhrs=UP.xhrs||[]).push(x);x.open('PUT','/api/file/part?id='+st.id+'&n='+n);
+        x.upload.onprogress=function(e){inflight[n]=e.loaded;var cur=sent;for(var k in inflight)cur+=inflight[k];setUp(Math.min(99,Math.floor(cur/file.size*100)))};
+        x.onload=function(){delete inflight[n];if(x.status===200){sent+=blob.size;ok()}else ng(new Error('retry'))};
+        x.onerror=function(){delete inflight[n];ng(new Error('retry'))};x.onabort=function(){ng(new Error('中止しました'))};x.send(blob)})
+      .catch(function(e){if(e.message==='retry'&&tries<6)return new Promise(function(r){setTimeout(r,400*(tries+1))}).then(function(){return putPart(n,tries+1)});throw e.message==='retry'?new Error('送れませんでした。通信を確認してもう一度お試しください'):e});
     }
+    function worker(){if(nextN>total)return Promise.resolve();var n=nextN++;return putPart(n,0).then(worker)}
+    function next(){return Promise.all([worker(),worker(),worker(),worker()])}
     return next().then(function(){return post('/api/file/done',{id:st.id,up:st.up,parts:parts,name:file.name,poster:poster,memo:memo,user:USER})});
   }).then(function(list){FILES=list;renderFiles();setUp(100);toast('送りました。共有ボタンでリンクも送れます')})
   .catch(function(e){if(UP&&UP.id)post('/api/file/abort',{id:UP.id,up:UP.up,user:USER}).catch(function(){});toast(e&&e.message&&e.message.length<60?e.message:'送れませんでした')})
   .then(function(){UP=null;setTimeout(function(){$('up-box').hidden=true},800)});
 }
 $('file-input').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];e.target.value='';if(f)pickFile(f)});
-$('up-cancel').onclick=function(){if(UP){UP.stop=true;if(UP.xhr)UP.xhr.abort()}};
+$('up-cancel').onclick=function(){if(UP){UP.stop=true;(UP.xhrs||[]).forEach(function(x){try{x.abort()}catch(e){}})}};
 window.addEventListener('beforeunload',function(e){if(UP){e.preventDefault();e.returnValue=''}});
 
 /* お知らせの長押しで編集 */
