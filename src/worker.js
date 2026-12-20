@@ -14,8 +14,8 @@ const cleanPhotos = v => String(v || '').split(',').map(x => x.trim()).filter(x 
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
 
 // データ共有（D1 を5つ使う。カード不要の無料枠：1つ500MB・合計5GB）
-// 10MB弱ずつ送ってもらい、1.9MBずつの行に分けて保存。5日で自動削除（毎時の掃除＋一覧を開いたとき）
-const FILE_DAYS = 5, ROW = 1900000, ROWS_PER_CHUNK = 5, CHUNK = ROW * ROWS_PER_CHUNK;
+// 1.9MBずつ送ってもらい、そのまま1行として保存（無料プランのCPU時間に収めるため）。5日で自動削除（毎時の掃除＋一覧を開いたとき）
+const FILE_DAYS = 5, ROW = 1900000, ROWS_PER_CHUNK = 1, CHUNK = ROW * ROWS_PER_CHUNK;
 const DBS = ['F1', 'F2', 'F3', 'F4', 'F5'], DB_CAP = 420 * 1024 * 1024;
 const FILE_MAX = 1024 ** 3, FILE_TOTAL = 2 * 1024 ** 3, FILE_ID = /^[a-f0-9]{16}$/;
 const chunkCount = size => Math.max(1, Math.ceil(size / CHUNK));
@@ -76,9 +76,9 @@ export default {
         if (!meta || meta.exp <= Date.now()) return json({ error: 'このデータは期限切れか削除済みです' }, 404);
         if (!(n >= 1 && n <= chunkCount(meta.size))) return json({ error: 'bad' }, 400);
         const r = await (await db(env, planOf(meta)[n - 1])).prepare('SELECT data FROM c WHERE file = ? AND n = ? ORDER BY i').bind(id, n).all();
-        const parts = (r.results || []).map(x => new Uint8Array(x.data));
-        const len = parts.reduce((a, b) => a + b.length, 0);
-        const out = new Uint8Array(len); let o = 0; for (const b of parts) { out.set(b, o); o += b.length; }
+        const row = (r.results || [])[0];
+        if (!row) return json({ error: 'missing' }, 404);
+        const out = row.data instanceof ArrayBuffer || ArrayBuffer.isView(row.data) ? row.data : new Uint8Array(row.data);
         return new Response(out, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'private, max-age=3600' } });
       }
       // データを送る（10MB弱ずつ）
@@ -90,11 +90,12 @@ export default {
         const pend = await env.DATA.get('fp:' + id, 'json');
         if (!pend || !(n >= 1 && n <= chunkCount(pend.size))) return json({ error: '送信の準備ができていません' }, 400);
         const want = chunkSize(pend.size, n);
-        const buf = new Uint8Array(await req.arrayBuffer());
-        if (buf.length !== want) return json({ error: '送ったデータの大きさが違います' }, 400);
+        const ab = await req.arrayBuffer();
+        if (ab.byteLength !== want) return json({ error: '送ったデータの大きさが違います' }, 400);
         const d = await db(env, planOf(pend)[n - 1]);
         await d.prepare('DELETE FROM c WHERE file = ? AND n = ?').bind(id, n).run();
-        for (let i = 0; i * ROW < buf.length; i++) await d.prepare('INSERT INTO c (file, n, i, data) VALUES (?, ?, ?, ?)').bind(id, n, i, buf.slice(i * ROW, Math.min(buf.length, (i + 1) * ROW))).run();
+        // 無料プランはCPU時間が短いので、1回の送信＝1行（コピーせずそのまま保存）
+        await d.prepare('INSERT INTO c (file, n, i, data) VALUES (?, ?, 0, ?)').bind(id, n, ab).run();
         return json({ n });
       }
       if (req.method === 'GET' && url.pathname.startsWith('/api/img/')) {
